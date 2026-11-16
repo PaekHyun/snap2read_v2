@@ -234,10 +234,13 @@ async function fillBooks(sid) {
 refreshBooks();
 
 // LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
+let translating = false;   // 중복 호출 가드
 async function doTranslate() {
+  if (translating) return;
   const id = $("tl").dataset.job;
   const text = ($("edit").value || $("ts").textContent).trim();
   if (!id || !text) return;
+  translating = true;
   $("tl").style.opacity = ".5";
   const ko = $("ko");
   ko.style.display = "block"; ko.textContent = "";
@@ -260,6 +263,7 @@ async function doTranslate() {
   } catch (e) {
     ko.textContent = "⚠️ 번역 중단: " + e.message;
   } finally {
+    translating = false;   // 가드 해제
     $("tl").style.opacity = "";
   }
 }

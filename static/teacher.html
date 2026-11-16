@@ -403,10 +403,13 @@ $("rr").onclick = async (e) => {
 
 // LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
 // LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
+let translating = false;   // 중복 호출 가드 — 자동읽기+수동클릭 겹침 방지
 async function doTranslate() {
+  if (translating) return;   // 이미 진행 중이면 무시 — 반복 번역·429 유발 방지
   const id = $("tl").dataset.job;
   const text = ($("edit").value || $("ts").textContent).trim();
   if (!id || !text) return;
+  translating = true;
   const ko = $("ko");
   ko.style.display = "block"; ko.textContent = "…";
   try {
@@ -426,6 +429,8 @@ async function doTranslate() {
     }
   } catch (err) {
     ko.textContent = "⚠️ 번역 실패: " + (err.message || err);
+  } finally {
+    translating = false;   // 가드 해제 — 다음 번역 허용
   }
 }
 $("tl").onclick = (e) => { e.preventDefault(); doTranslate(); };
