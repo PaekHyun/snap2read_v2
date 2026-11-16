@@ -1221,12 +1221,15 @@ async def delete_series(sid: int):
 
 @app.get("/teacher")
 async def teacher():
-    return FileResponse(BASE / "static" / "teacher.html")
+    # 캐시 방지 — HTML을 고칠 때마다 브라우저가 옛 버전을 재사용하는 문제 방지
+    return FileResponse(BASE / "static" / "teacher.html",
+                        headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/")
 async def index():
-    return FileResponse(BASE / "static" / "index.html")
+    return FileResponse(BASE / "static" / "index.html",
+                        headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
