@@ -22,7 +22,8 @@
     padding: 16px; margin-bottom: 14px; backdrop-filter: blur(6px);
   }
   label { font-size: 12px; color: #94a3b8; display: block; margin-bottom: 6px; }
-  select, input[type="file"] { display: none; }
+  input[type="file"] { display: none; }
+  #series_sel, #book_sel { display: block; flex: 1; min-width: 120px; min-height: 36px; padding: 8px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; }
   .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .chk { font-size: 13px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; }
   .big {
@@ -125,8 +126,8 @@
   <div class="card">
     <label>책 정보 (선택 즉시 자동 저장 — 바꾸기 전까지 계속 이 책에 저장됩니다)</label>
     <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap">
-      <select id="series_sel" style="flex:1; min-width:120px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"></select>
-      <select id="book_sel" style="flex:1; min-width:120px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"></select>
+      <select id="series_sel" style="flex:1; min-width:120px; min-height:36px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"><option>로딩 중…</option></select>
+      <select id="book_sel" style="flex:1; min-width:120px; min-height:36px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"><option>로딩 중…</option></select>
     </div>
     <div style="display:flex; gap:6px; margin-top:6px">
       <input id="new_series" placeholder="새 시리즈 이름" style="flex:1; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:13px">
