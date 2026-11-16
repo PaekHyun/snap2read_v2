@@ -19,3 +19,8 @@ logs/
 
 # DB (로컬 히스토리)
 snap2read.db
+
+# 편집 백업 파일
+*.bak
+*.bak.lock
+*.bak.meta
