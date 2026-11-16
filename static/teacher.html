@@ -69,6 +69,8 @@
   .pageacts { margin-top: 2px; }
   .act { display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 6px;
          background: #1e293b; color: #7dd3fc; text-decoration: none; font-size: 12px; }
+  .tw { color: #64748b; text-decoration: none; margin-right: 4px; font-size: 12px; }
+  .tw:hover { color: #93c5fd; }
 </style>
 </head>
 <body>
@@ -282,13 +284,19 @@ async function refreshList() {
       const childBooks = h.books.filter(b => b.parent_id === s.id);
       const totalP = childBooks.reduce((n, b) => n + (byBook[b.id]?.length || 0), 0);
       html += `<div class="seriesnode">
-        <div class="seriestitle">📚 ${s.title} <span class="cnt">(${totalP}p)</span>
-          <a href="#" onclick="delSeries(${s.id}, '${s.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>`;
+        <div class="seriestitle">
+          <a href="#" onclick="toggleNode('series${s.id}'); return false" class="tw">▾</a>
+          📚 ${s.title} <span class="cnt">(${totalP}p)</span>
+          <a href="#" onclick="delSeries(${s.id}, '${s.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>
+        <div id="series${s.id}">
       for (const b of childBooks) {
         const jobs = byBook[b.id] || [];
         html += `<div class="booknode">
-          <div class="booktitle">📖 ${b.title} <span class="cnt">(${jobs.length}p)</span>
-          <a href="#" onclick="delBook(${b.id}, '${b.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>`;
+          <div class="booktitle">
+            <a href="#" onclick="toggleNode('book${b.id}'); return false" class="tw">▾</a>
+            📖 ${b.title} <span class="cnt">(${jobs.length}p)</span>
+            <a href="#" onclick="delBook(${b.id}, '${b.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>
+          <div id="book${b.id}">
         html += renderPages(jobs, fmt);
         html += `</div>`;
       }
@@ -302,12 +310,26 @@ async function refreshList() {
     }
     if (loose.length) {
       html += `<div class="seriesnode">
-        <div class="seriestitle">📚 미분류 <span class="cnt">(${loose.length}p)</span></div>
-        <div class="booknode">${renderPages(loose, fmt)}</div>
+        <div class="seriestitle">
+          <a href="#" onclick="toggleNode('seriesloose'); return false" class="tw">▾</a>
+          📚 미분류 <span class="cnt">(${loose.length}p)</span></div>
+        <div id="seriesloose"><div class="booknode">${renderPages(loose, fmt)}</div></div>
       </div>`;
     }
     $("tree").innerHTML = html;
   } catch (e) { /* 무시 */ }
+}
+
+// 트리 접기/펼치기 — 시리즈·책 노드 토글
+function toggleNode(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const hidden = el.style.display === "none";
+  el.style.display = hidden ? "" : "none";
+  // 화살표 방향 갱신 — 토글 링크의 텍스트를 바꿈
+  const tw = el.previousElementSibling?.querySelector(".tw")
+          || el.parentElement.querySelector(".tw");
+  if (tw) tw.textContent = hidden ? "▾" : "▸";
 }
 
 function renderPages(jobs, fmt) {
