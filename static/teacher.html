@@ -445,7 +445,7 @@ async function refreshBooks() {
     if (curS && series.some(s => s.id == curS)) ss.value = curS;
     fillBooks(series.find(s => s.id == ss.value)?.id);
     ss.onchange = () => { localStorage.setItem("s2r_series", ss.value); fillBooks(ss.value); };
-  } catch (e) { /* 무시 */ }
+  } catch (e) { console.error("[books] 목록 로드 실패:", e); }
 }
 
 async function fillBooks(sid) {
@@ -470,21 +470,25 @@ $("add_series").onclick = async () => {
     localStorage.setItem("s2r_series", j.id);
     localStorage.removeItem("s2r_book");
     $("new_series").value = "";
-    refreshBooks();
+    await refreshBooks();
+  } else {
+    alert("시리즈 추가 실패 (" + r.status + ") — 서버 로그를 확인하세요");
   }
 };
 
 $("add_book").onclick = async () => {
   const t = $("new_book").value.trim();
   const sid = $("series_sel").value;
-  if (!t || !sid) return;
+  if (!t || !sid) { alert("시리즈를 먼저 선택하세요"); return; }
   const r = await fetch("/api/books", { method: "POST",
     body: new URLSearchParams({ title: t, parent_id: sid }) });
   if (r.ok) {
     const j = await r.json();
     localStorage.setItem("s2r_book", j.id);
     $("new_book").value = "";
-    refreshBooks();
+    await refreshBooks();
+  } else {
+    alert("책 추가 실패 (" + r.status + ") — 서버 로그를 확인하세요");
   }
 };
 
