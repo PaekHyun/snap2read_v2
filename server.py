@@ -552,9 +552,22 @@ def _ensure_ollama():
             return
         if not _ollama_alive():
             print("[llm] Ollama 기동 중… (ollama serve)")
-            OLLAMA_PROC = subprocess.Popen(
-                ["ollama", "serve"], creationflags=_CREATE_NO_WINDOW,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                OLLAMA_PROC = subprocess.Popen(
+                    ["ollama", "serve"], creationflags=_CREATE_NO_WINDOW,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except FileNotFoundError:
+                # Ollama 미설치 — free 폴백으로 유도 (Popen 예외가 상위 except로 새지 않게)
+                OLLAMA_PROC = None
+                if GEMINI_API_KEY or GROQ_API_KEY:
+                    LLM_OLLAMA_NAME = "free"
+                    LLM_READY.set(); LLM_REASON = ""
+                    keys = " + ".join(n for n, k in (("Gemini", GEMINI_API_KEY), ("Groq", GROQ_API_KEY)) if k)
+                    print(f"[llm] Ollama 미설치 → Free API로 폴백 ({keys}) — 번역은 Free API로 동작합니다")
+                    return
+                LLM_REASON = "Ollama 미설치 + API 키 없음 — ollama.com에서 설치하거나 config.py에 API 키를 넣으세요"
+                print(f"[llm] 비활성: {LLM_REASON}")
+                return
             for _ in range(30):                    # 최대 15초
                 if _ollama_alive():
                     break
