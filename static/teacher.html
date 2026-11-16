@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<title>snap2read — 교사용 화면</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 18px 20px calc(24px + env(safe-area-inset-bottom));
+    background: linear-gradient(160deg, #0f172a, #1e293b 60%, #0b1120);
+    color: #e2e8f0; font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    max-width: 900px; margin-inline: auto;
+  }
+  h1 { font-size: 22px; margin: 4px 0 2px; letter-spacing: .3px; }
+  .sub { color: #94a3b8; font-size: 13px; margin-bottom: 14px; }
+  .card {
+    background: rgba(30,41,59,.75); border: 1px solid #334155; border-radius: 16px;
+    padding: 16px; margin-bottom: 14px; backdrop-filter: blur(6px);
+  }
+  label { font-size: 12px; color: #94a3b8; display: block; margin-bottom: 6px; }
+  select, input[type="file"] { display: none; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .chk { font-size: 13px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; }
+  .big {
+    display: block; width: 100%; padding: 14px; border: 0; border-radius: 12px;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: #fff;
+    font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px;
+  }
+  .big:disabled { opacity: .5; cursor: default; }
+  .st { font-size: 13.5px; color: #93c5fd; margin-top: 10px; min-height: 18px; }
+  .spin {
+    display: none; width: 14px; height: 14px; border: 2px solid #64748b;
+    border-top-color: #60a5fa; border-radius: 50%; margin-right: 8px;
+    animation: r 1s linear infinite; vertical-align: middle;
+  }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .err { color: #fca5a5; font-size: 13.5px; margin-top: 8px; min-height: 18px; }
+  .ts { white-space: pre-wrap; line-height: 1.75; font-size: 16.5px; }
+  #edit { width: 100%; min-height: 150px; padding: 10px; border-radius: 10px;
+          border: 1px solid #475569; background: #0f172a; color: #e2e8f0;
+          font-size: 15px; line-height: 1.6; resize: vertical; }
+  .ko { color: #a5b4fc; line-height: 1.75; font-size: 15px;
+        border-top: 1px dashed #334155; margin-top: 10px; padding-top: 10px;
+        white-space: pre-wrap; min-height: 20px; }
+  .ms { color: #64748b; font-size: 12px; margin-top: 8px; }
+  .empty { color: #64748b; font-size: 13px; }
+  a.dl {
+    display: inline-block; margin: 10px 8px 0 0; padding: 9px 14px; border-radius: 10px;
+    background: #1e40af; color: #dbeafe; text-decoration: none; font-size: 13.5px;
+  }
+  audio { width: 100%; margin-top: 10px; display: none; }
+  .ratebox { margin-top: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ratelabel { color: #64748b; font-size: 13px; }
+  .ratebtn { padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+             background: #fff; color: #0f172a; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .ratebtn.on { background: #1e40af; color: #fff; border-color: #1e40af; }
+  .thumb { width: 100%; border-radius: 10px; margin-top: 10px; display: none; }
+  .booknode { margin: 8px 0; }
+  .seriesnode { margin: 10px 0; }
+  .seriestitle { font-weight: 800; font-size: 15px; color: #fbbf24; padding: 4px 0; }
+  .seriestitle .cnt, .booktitle .cnt { color: #64748b; font-weight: 400; font-size: 12px; }
+  .booktitle { font-weight: 700; font-size: 14px; color: #e2e8f0; padding: 4px 0 4px 12px; }
+  .pageitem { padding: 4px 0 4px 28px; border-left: 2px solid #334155; margin-left: 18px; }
+  .pagelink { color: #93c5fd; text-decoration: none; font-size: 13px; }
+  .pageacts { margin-top: 2px; }
+  .act { display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 6px;
+         background: #1e293b; color: #7dd3fc; text-decoration: none; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>📖 snap2read — 교사용</h1>
+  <div class="sub">폰에서 찍은 사진이 자동으로 이 화면에 표시됩니다 · 키보드로 바로 수정 가능</div>
+
+  <div class="card">
+    <label for="lang">책의 언어 (폰에서 설정한 값과 동기화됨)</label>
+    <select id="lang">
+      <option value="eng" selected>영어</option>
+      <option value="kor">한국어</option>
+      <option value="jpn">일본어</option>
+      <option value="chi_sim">중국어(간체)</option>
+      <option value="rus">러시아어</option>
+      <option value="vie">베트남어</option>
+      <option value="spa">스페인어</option>
+      <option value="fra">프랑스어</option>
+      <option value="deu">독일어</option>
+    </select>
+    <div class="row">
+      <span class="chk"><input type="checkbox" id="auto" checked> 새 작업 도착 시 자동 재생</span>
+      <span class="chk"><input type="checkbox" id="watch" checked> 폰 업로드 자동 수신</span>
+    </div>
+    <button class="big" id="go">📷 이 태블릿에서 사진 찍기 / 선택</button>
+    <input type="file" id="shot" accept="image/*" capture="environment">
+  </div>
+
+  <div class="card" id="out" style="display:none">
+    <div class="st"><span class="spin" id="spin"></span><span id="st">대기 중…</span></div>
+    <div class="err" id="err"></div>
+    <div class="ts" id="ts"></div>
+    <div id="editbox" style="display:none">
+      <label for="edit">인식 결과 수정 (잘못된 글자를 고치고 다시 읽어주기)</label>
+      <textarea id="edit"></textarea>
+    </div>
+    <div class="ko" id="ko" style="display:none"></div>
+    <div class="ms" id="ms"></div>
+    <audio id="au" controls></audio>
+    <div class="ratebox" id="ratebox" style="display:none">
+      <span class="ratelabel">말하기 속도</span>
+      <button class="ratebtn" data-rate="-60%">더 느림</button>
+      <button class="ratebtn" data-rate="-30%">느림</button>
+      <button class="ratebtn" data-rate="+0%">보통</button>
+      <button class="ratebtn" data-rate="+15%">빠름</button>
+    </div>
+    <a class="dl" id="rr" style="display:none" download>🔁 다시 읽기</a>
+    <a class="dl" id="tl" style="display:none">🌐 번역</a>
+    <a class="dl" id="dl" style="display:none" download>⬇ MP3/WAV 저장</a>
+    <img class="thumb" id="thumb" alt="원본 페이지">
+  </div>
+
+  <div class="card">
+    <label>책 정보 (바꾸기 전까지 계속 이 책에 저장됩니다)</label>
+    <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap">
+      <select id="series_sel" style="flex:1; min-width:120px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"></select>
+      <select id="book_sel" style="flex:1; min-width:120px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"></select>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:6px">
+      <input id="new_series" placeholder="새 시리즈 이름" style="flex:1; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:13px">
+      <button id="add_series" class="ratebtn" style="padding:8px 10px">📚 추가</button>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:6px">
+      <input id="new_book" placeholder="새 책 이름 (예: the snow white)" style="flex:1; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:13px">
+      <button id="add_book" class="ratebtn" style="padding:8px 10px">📖 추가</button>
+    </div>
+  </div>
+
+  <div class="card" id="listcard" style="display:none">
+    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)</label>
+    <div id="tree" class="empty"></div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STAGE = { queued:"대기 중…", ocr:"글자 인식 중…", tts:"목소리 만드는 중…" };
+let polling = null, watcher = null, curId = "";
+
+function fail(msg) {
+  if (polling) clearInterval(polling);
+  polling = null;
+  $("spin").style.display = "none"; $("st").textContent = "실패";
+  $("err").textContent = "⚠️ " + msg;
+}
+
+// 배속 버튼 — 클릭 시 선택 저장 + 현재 음성을 해당 속도로 재생성
+  document.querySelectorAll(".ratebtn").forEach(btn => {
+    btn.onclick = async () => {
+      localStorage.setItem("s2r_rate", btn.dataset.rate);
+      document.querySelectorAll(".ratebtn").forEach(b =>
+        b.classList.toggle("on", b === btn));
+      const id = curId;
+      const text = ($("edit").value.trim() || $("ts").textContent.trim());
+      if (id && text) {
+        $("st").textContent = "속도 변경 중…";
+        const fd = new FormData();
+        fd.append("text", text);
+        fd.append("rate", btn.dataset.rate);
+        try {
+          const r = await fetch("/api/reread/" + id, { method: "POST", body: fd });
+          if (r.ok) {
+            const src = "/api/audio/" + id + "?v=" + Date.now();
+            $("au").src = src; $("au").style.display = "block";
+            $("dl").href = src;
+            $("st").textContent = "완료";
+            $("au").play().catch(() => {});
+          }
+        } catch (e) { /* 무시 */ }
+      }
+    };
+  });
+
+function openJob(id, autoplay) {
+  if (!id) return;
+  curId = id;
+  $("out").style.display = "block";
+  $("err").textContent = ""; $("ts").textContent = ""; $("edit").value = "";
+  $("ko").textContent = ""; $("ko").style.display = "none";
+  $("editbox").style.display = "none"; $("rr").style.display = "none";
+  $("tl").style.display = "none"; $("tl").dataset.job = "";
+  $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
+  $("thumb").style.display = "none";
+  $("ratebox").style.display = "flex";
+  const savedRate = localStorage.getItem("s2r_rate") || "-30%";
+  document.querySelectorAll(".ratebtn").forEach(b =>
+    b.classList.toggle("on", b.dataset.rate === savedRate));
+  // DB 폴백 로드 — 서버 재시작 후 과거 작업도 복원 (번역·수정본 포함)
+  fetch("/api/job/" + id).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return;
+    if (j.text)    { $("ts").textContent = j.text; $("edit").value = j.edited_text || j.text; }
+    if (j.translated) { $("ko").textContent = j.translated; $("ko").style.display = "block"; }
+    if (j.audio)   { $("au").src = "/api/audio/" + id; $("au").style.display = "block";
+                     $("dl").href = "/api/audio/" + id; $("dl").style.display = "inline-block"; }
+    if (j.image)   { $("thumb").src = "/api/image/" + id; $("thumb").style.display = "block"; }
+    if (j.status === "done") { $("spin").style.display = "none"; $("st").textContent = "완료";
+                               $("editbox").style.display = "block";
+                               $("rr").style.display = "inline-block"; $("rr").dataset.job = id;
+                               $("tl").style.display = "inline-block"; $("tl").dataset.job = id;
+                               if (autoplay) $("au").play().catch(() => {});
+                               if (polling) clearInterval(polling); }
+  }).catch(() => {});
+  $("spin").style.display = "inline-block"; $("st").textContent = STAGE.queued;
+  if (polling) clearInterval(polling);
+  polling = setInterval(async () => {
+    try {
+      const j = await (await fetch("/api/status/" + id)).json();
+      if (j.status === "error") { clearInterval(polling); return fail(j.error || "처리 실패"); }
+      if (!j.text) $("ts").textContent = "";
+      $("st").textContent = STAGE[j.status] || j.status;
+      if (j.text)    $("ts").textContent = j.text;
+      if (j.status !== "done") return;
+      clearInterval(polling);
+      $("spin").style.display = "none";
+      $("st").textContent = "완료";
+      const au = $("au"), src = "/api/audio/" + id;
+      au.src = src; au.style.display = "block";
+      $("dl").href = src; $("dl").download = "snap2read." + (j.audio_ext || "mp3");
+      $("dl").style.display = "inline-block";
+      $("ms").textContent = "⏱ 처리 " + ((j.ms / 1000) || "?") + "초" +
+        " (인식 " + (((j.ocr_ms || 0) / 1000) || "?") + "s · 말하기 " +
+        (((j.tts_ms || 0) / 1000) || "?") + "s)";
+      if (j.text) {
+        $("edit").value = j.text;
+        $("editbox").style.display = "block";
+        $("rr").style.display = "inline-block";
+        $("tl").style.display = "inline-block";
+        $("tl").dataset.job = id;
+      }
+      $("thumb").src = "/api/image/" + id;
+      $("thumb").style.display = "block";
+      if (autoplay && $("auto").checked) {
+        doTranslate();          // 자동읽기: 번역 먼저 시작 (스트리밍)
+        au.play().catch(() => {});   // 원문 읽어주기는 그대로 — 번역과 병렬
+      }
+      refreshList();
+    } catch (e) { /* 폴링 오류 무시 — 다음 틱에서 재시도 */ }
+  }, 700);
+}
+
+// 폰 업로드 자동 수신 — 최신 작업 ID를 폴링해 새 것이 나오면 자동으로 엶
+function startWatcher() {
+  if (watcher) clearInterval(watcher);
+  watcher = setInterval(async () => {
+    if (!$("watch").checked) return;
+    try {
+      const r = await (await fetch("/api/latest")).json();
+      if (r.id && r.id !== curId) openJob(r.id, true);
+    } catch (e) { /* 무시 */ }
+  }, 4000);   // 1.5초 → 4초 — 여러 탭 열어두면 요청 폭증 (로그 난사 방지)
+}
+
+// 최근 작업 목록 → 3단 트리 (시리즈 > 책 > 페이지 > 원문/번역 읽기)
+async function refreshList() {
+  try {
+    const h = await (await fetch("/api/history")).json();
+    if (!h.jobs.length) return;
+    $("listcard").style.display = "block";
+    const fmt = ts => { const d = new Date(ts * 1000);
+      return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+    const bookById = {}; h.books.forEach(b => bookById[b.id] = b);
+    const byBook = {};
+    h.jobs.forEach(j => { (byBook[j.book_id || 0] = byBook[j.book_id || 0] || []).push(j); });
+
+    // 시리즈(parent_id=null) → 그 아래 책(parent_id=시리즈id) → 페이지
+    const seriesList = h.books.filter(b => !b.parent_id);
+    const orphanBooks = h.jobs.map(j => j.book_id || 0).filter(bid =>
+      bid && !bookById[bid]?.parent_id && !seriesList.some(s => s.id === bid));
+    const seen = new Set();
+    let html = "";
+    for (const s of seriesList) {
+      if (seen.has(s.id)) continue; seen.add(s.id);
+      const childBooks = h.books.filter(b => b.parent_id === s.id);
+      const totalP = childBooks.reduce((n, b) => n + (byBook[b.id]?.length || 0), 0);
+      html += `<div class="seriesnode">
+        <div class="seriestitle">📚 ${s.title} <span class="cnt">(${totalP}p)</span></div>`;
+      for (const b of childBooks) {
+        const jobs = byBook[b.id] || [];
+        html += `<div class="booknode">
+          <div class="booktitle">📖 ${b.title} <span class="cnt">(${jobs.length}p)</span></div>`;
+        html += renderPages(jobs, fmt);
+        html += `</div>`;
+      }
+      html += `</div>`;
+    }
+    // 시리즈에 속하지 않은 책/페이지 — "미분류"
+    const loose = [];
+    for (const [bid, jobs] of Object.entries(byBook)) {
+      const b = bookById[+bid];
+      if (!b || !b.parent_id) loose.push(...jobs);
+    }
+    if (loose.length) {
+      html += `<div class="seriesnode">
+        <div class="seriestitle">📚 미분류 <span class="cnt">(${loose.length}p)</span></div>
+        <div class="booknode">${renderPages(loose, fmt)}</div>
+      </div>`;
+    }
+    $("tree").innerHTML = html;
+  } catch (e) { /* 무시 */ }
+}
+
+function renderPages(jobs, fmt) {
+  let html = "";
+  for (const j of jobs) {
+    const prev = (j.text || "").slice(0, 40);
+    const st = j.status === "done" ? "✅" : j.status === "error" ? "⚠️" : "⏳";
+    html += `<div class="pageitem">
+      <a href="#" onclick="openJob('${j.id}', true); return false" class="pagelink">
+        ${st} ${fmt(j.created)} · ${prev}${prev.length >= 40 ? "…" : ""}
+      </a>
+      <div class="pageacts">
+        ${j.audio_path ? `<a href="/api/audio/${j.id}" class="act">🔊 원문</a>` : ""}
+        ${j.translated ? `<a href="#" onclick="openJob('${j.id}', false); doTranslate(); return false" class="act">🌐 번역</a>` : ""}
+      </div>
+    </div>`;
+  }
+  return html;
+}
+
+// 태블릿 직접 촬영 (폰과 동일 파이프라인)
+$("shot").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $("out").style.display = "block";
+  $("err").textContent = ""; $("ts").textContent = ""; $("edit").value = "";
+  $("ko").textContent = ""; $("ko").style.display = "none";
+  $("editbox").style.display = "none"; $("rr").style.display = "none";
+  $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
+  $("spin").style.display = "inline-block"; $("st").textContent = "사진 전송 중…";
+  $("go").disabled = true;
+  if (polling) clearInterval(polling);
+  try {
+    const fd = new FormData();
+    fd.append("image", f);
+    fd.append("lang", $("lang").value);
+    fd.append("book_id", $("book_sel").value || "0");
+    const r = await fetch("/api/process", { method: "POST", body: fd });
+    if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
+    const { id } = await r.json();
+    $("go").disabled = false;
+    openJob(id, true);
+  } catch (err) { $("go").disabled = false; fail(String(err.message || err)); }
+};
+$("go").onclick = () => $("shot").click();
+
+// 수정 후 다시 읽기
+$("rr").onclick = async (e) => {
+  e.preventDefault();
+  const id = curId, text = $("edit").value.trim();
+  if (!id || !text) return;
+  $("spin").style.display = "inline-block"; $("st").textContent = "목소리 다시 만드는 중…";
+  $("err").textContent = "";
+  try {
+    const fd = new FormData();
+    fd.append("text", text);
+    fd.append("rate", localStorage.getItem("s2r_rate") || "-30%");
+    const r = await fetch("/api/reread/" + id, { method: "POST", body: fd });
+    if (!r.ok) throw new Error((await r.json()).detail || r.status);
+    const j = await r.json();
+    $("spin").style.display = "none"; $("st").textContent = "완료";
+    const src = "/api/audio/" + id + "?v=" + Date.now();   // 캐시 우회 — 새 음성 확실히 로드
+    $("au").src = src;
+    $("au").play().catch(() => {});
+    $("dl").href = src;
+    $("dl").download = "snap2read." + (j.audio_ext || "mp3");
+  } catch (err) { fail(String(err.message || err)); }
+};
+
+// LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
+// LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
+async function doTranslate() {
+  const id = $("tl").dataset.job;
+  const text = ($("edit").value || $("ts").textContent).trim();
+  if (!id || !text) return;
+  const ko = $("ko");
+  ko.style.display = "block"; ko.textContent = "…";
+  try {
+    const fd = new FormData();
+    fd.append("text", text);
+    const r = await fetch("/api/translate/" + id, { method: "POST", body: fd });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.detail || r.status);
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    ko.textContent = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      ko.textContent += dec.decode(value, { stream: true });
+    }
+  } catch (err) {
+    ko.textContent = "⚠️ 번역 실패: " + (err.message || err);
+  }
+}
+$("tl").onclick = (e) => { e.preventDefault(); doTranslate(); };
+
+// 언어 선택 — 폰과 공유되는 서버 기본값은 없으므로 로컬 저장만
+$("lang").value = localStorage.getItem("s2r_lang") || "eng";
+$("lang").onchange = () => localStorage.setItem("s2r_lang", $("lang").value);
+
+// 책 정보 선택 — 시리즈/책 콤보 + 새 시리즈/책 추가 (localStorage 유지)
+async function refreshBooks() {
+  try {
+    const books = await (await fetch("/api/books")).json();
+    const series = books.filter(b => !b.parent_id);
+    const curS = localStorage.getItem("s2r_series") || "";
+    const curB = localStorage.getItem("s2r_book") || "";
+    const ss = $("series_sel");
+    ss.innerHTML = series.map(s => `<option value="${s.id}">${s.title}</option>`).join("");
+    if (curS && series.some(s => s.id == curS)) ss.value = curS;
+    fillBooks(series.find(s => s.id == ss.value)?.id);
+    ss.onchange = () => { localStorage.setItem("s2r_series", ss.value); fillBooks(ss.value); };
+  } catch (e) { /* 무시 */ }
+}
+
+async function fillBooks(sid) {
+  try {
+    const books = await (await fetch("/api/books")).json();
+    const children = books.filter(b => b.parent_id == sid);
+    const bs = $("book_sel");
+    bs.innerHTML = children.map(b => `<option value="${b.id}">${b.title}</option>`).join("");
+    const curB = localStorage.getItem("s2r_book") || "";
+    if (curB && children.some(b => b.id == curB)) bs.value = curB;
+    bs.onchange = () => localStorage.setItem("s2r_book", bs.value);
+  } catch (e) { /* 무시 */ }
+}
+
+$("add_series").onclick = async () => {
+  const t = $("new_series").value.trim();
+  if (!t) return;
+  const r = await fetch("/api/books", { method: "POST",
+    body: new URLSearchParams({ title: t, parent_id: "0" }) });
+  if (r.ok) {
+    const j = await r.json();
+    localStorage.setItem("s2r_series", j.id);
+    localStorage.removeItem("s2r_book");
+    $("new_series").value = "";
+    refreshBooks();
+  }
+};
+
+$("add_book").onclick = async () => {
+  const t = $("new_book").value.trim();
+  const sid = $("series_sel").value;
+  if (!t || !sid) return;
+  const r = await fetch("/api/books", { method: "POST",
+    body: new URLSearchParams({ title: t, parent_id: sid }) });
+  if (r.ok) {
+    const j = await r.json();
+    localStorage.setItem("s2r_book", j.id);
+    $("new_book").value = "";
+    refreshBooks();
+  }
+};
+
+refreshBooks();
+
+// 자동재생 정책: 첫 사용자 터치 이후 autoplay 허용 — 안내 표시
+document.addEventListener("click", function once() {
+  document.removeEventListener("click", once);
+  console.log("autoplay unlocked");
+}, { once: true });
+
+startWatcher();
+refreshList();
+setInterval(refreshList, 15000);   // 5초 → 15초 — 목록은 자주 바뀌지 않음
+</script>
+</body>
+</html>

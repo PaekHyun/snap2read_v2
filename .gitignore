@@ -1,0 +1,21 @@
+Qwen3.5-*/
+*.gguf
+cert.pem
+key.pem
+__pycache__/
+config.py
+uploads/
+PP-OCRv6_*/
+PP-LCNet_*/
+*.pyc
+*.mp3
+*.wav
+test_*.mp3
+ocr_test.png
+.DS_Store
+
+# 서버 실행 로그
+logs/
+
+# DB (로컬 히스토리)
+snap2read.db
