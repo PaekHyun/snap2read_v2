@@ -1102,7 +1102,7 @@ def api_translate(jid: str, text: str = Form(...)):
     async def _stream_and_save():
         acc = []
         try:
-            async for chunk in _llm_translate_stream(text, job.get("lang", "eng")):
+            for chunk in _llm_translate_stream(text, job.get("lang", "eng")):   # 동기 제너레이터 — async for 아님
                 acc.append(chunk)
                 yield chunk
         finally:
