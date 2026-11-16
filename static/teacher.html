@@ -466,12 +466,12 @@ async function refreshBooks() {
   try {
     const books = await (await fetch("/api/books")).json();
     const series = books.filter(b => !b.parent_id);
-    const curS = localStorage.getItem("s2r_series") || "";
-    const curB = localStorage.getItem("s2r_book") || "";
     const ss = $("series_sel");
     ss.innerHTML = series.map(s => `<option value="${s.id}">${s.title}</option>`).join("");
-    if (curS && series.some(s => s.id == curS)) ss.value = curS;
-    fillBooks(series.find(s => s.id == ss.value)?.id);
+    // 기본: 기타/기타 — localStorage 복원 안 함 (요청: 시작 시 기타로 시작)
+    const def = series.find(s => s.title === "기타");
+    if (def) ss.value = def.id;
+    fillBooks(ss.value);
     ss.onchange = () => { localStorage.setItem("s2r_series", ss.value); fillBooks(ss.value); };
   } catch (e) { console.error("[books] 목록 로드 실패:", e); }
 }
@@ -482,8 +482,9 @@ async function fillBooks(sid) {
     const children = books.filter(b => b.parent_id == sid);
     const bs = $("book_sel");
     bs.innerHTML = children.map(b => `<option value="${b.id}">${b.title}</option>`).join("");
-    const curB = localStorage.getItem("s2r_book") || "";
-    if (curB && children.some(b => b.id == curB)) bs.value = curB;
+    // 기본: 기타 책 — localStorage 복원 안 함 (요청: 시작 시 기타로 시작)
+    const def = children.find(b => b.title === "기타");
+    if (def) bs.value = def.id;
     bs.onchange = () => localStorage.setItem("s2r_book", bs.value);
   } catch (e) { console.error("[books] 책 목록 로드 실패:", e); }
 }
