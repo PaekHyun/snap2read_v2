@@ -119,7 +119,7 @@ _TASKS: set = set()
 
 # ---------------------------------------------------------------- DB (SQLite 히스토리)
 import sqlite3
-DB_PATH = BASE / "snap2read.db"
+DB_PATH = UPLOADS / "snap2read.db"   # uploads 폴더에 저장 — 폴더 하나 복사로 히스토리 전체 이동
 
 def _db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=10)
