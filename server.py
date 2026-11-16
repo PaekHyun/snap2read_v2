@@ -1084,7 +1084,16 @@ def api_translate(jid: str, text: str = Form(...)):
     with _LOCK:
         job = JOBS.get(jid)
     if not job:
-        raise HTTPException(404, "작업을 찾을 수 없습니다.")
+        # DB 폴백 — 서버 재시작 후 과거 작업도 번역 가능
+        with _db() as conn:
+            row = conn.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "작업을 찾을 수 없습니다.")
+        d = dict(row)
+        d["image"], d["audio"] = d.pop("image_path", ""), d.pop("audio_path", "")
+        with _LOCK:
+            JOBS[jid] = d          # 캐시에 복원 — 이후 reread 등에서도 사용
+        job = d
     text = text.strip()
     if not text:
         raise HTTPException(400, "빈 텍스트입니다.")
@@ -1109,7 +1118,16 @@ async def reread(jid: str, text: str = Form(...), rate: str = Form("-30%")):
     with _LOCK:
         job = JOBS.get(jid)
     if not job:
-        raise HTTPException(404, "작업을 찾을 수 없습니다.")
+        # DB 폴백 — 서버 재시작 후 과거 작업도 다시 읽기 가능
+        with _db() as conn:
+            row = conn.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "작업을 찾을 수 없습니다.")
+        d = dict(row)
+        d["image"], d["audio"] = d.pop("image_path", ""), d.pop("audio_path", "")
+        with _LOCK:
+            JOBS[jid] = d
+        job = d
     text = text.strip()
     if not text:
         raise HTTPException(400, "빈 텍스트입니다.")
