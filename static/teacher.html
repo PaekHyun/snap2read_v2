@@ -288,7 +288,7 @@ async function refreshList() {
           <a href="#" onclick="toggleNode('series${s.id}'); return false" class="tw">▾</a>
           📚 ${s.title} <span class="cnt">(${totalP}p)</span>
           <a href="#" onclick="delSeries(${s.id}, '${s.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>
-        <div id="series${s.id}">
+        <div id="series${s.id}">`;
       for (const b of childBooks) {
         const jobs = byBook[b.id] || [];
         html += `<div class="booknode">
@@ -296,7 +296,7 @@ async function refreshList() {
             <a href="#" onclick="toggleNode('book${b.id}'); return false" class="tw">▾</a>
             📖 ${b.title} <span class="cnt">(${jobs.length}p)</span>
             <a href="#" onclick="delBook(${b.id}, '${b.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>
-          <div id="book${b.id}">
+          <div id="book${b.id}">`;
         html += renderPages(jobs, fmt);
         html += `</div>`;
       }
