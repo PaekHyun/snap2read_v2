@@ -560,7 +560,14 @@ def _ensure_ollama():
                     break
                 time.sleep(0.5)
             if not _ollama_alive():
-                LLM_REASON = "Ollama를 찾거나 시작할 수 없습니다 — ollama.com 에서 설치하세요"
+                # Ollama 미설치/실패 → Free API로 자동 폴백 (키가 있으면)
+                if GEMINI_API_KEY or GROQ_API_KEY:
+                    LLM_OLLAMA_NAME = "free"
+                    LLM_READY.set(); LLM_REASON = ""
+                    keys = " + ".join(n for n, k in (("Gemini", GEMINI_API_KEY), ("Groq", GROQ_API_KEY)) if k)
+                    print(f"[llm] Ollama 없음 → Free API로 폴백 ({keys}) — 번역은 Free API로 동작합니다")
+                    return
+                LLM_REASON = "Ollama를 찾거나 시작할 수 없습니다 — ollama.com 에서 설치하거나 config.py에 API 키를 넣으세요"
                 print(f"[llm] 비활성: {LLM_REASON}")
                 return
         tags = requests.get(f"{_ollama_url()}/api/tags", timeout=5).json().get("models", [])
