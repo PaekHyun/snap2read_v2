@@ -140,7 +140,9 @@
   </div>
 
   <div class="card" id="listcard" style="display:none">
-    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)</label>
+    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)
+      <button id="sortbtn" class="ratebtn" style="padding:3px 10px; margin-left:8px; font-size:12px">오래된 먼저 ▼</button>
+    </label>
     <div id="tree" class="empty"></div>
   </div>
 
@@ -268,6 +270,11 @@ async function refreshList() {
     const h = await (await fetch("/api/history")).json();
     if (!h.jobs.length) return;
     $("listcard").style.display = "block";
+    // 정렬 — 오름차순(오래된 먼저, 기본) / 내림차순(최신 먼저)
+    const asc = (localStorage.getItem("s2r_sort") || "asc") === "asc";
+    const cmp = (a, b) => asc ? a.created - b.created : b.created - a.created;
+    h.jobs.sort(cmp);
+    h.books.sort(cmp);
     const fmt = ts => { const d = new Date(ts * 1000);
       return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
     const bookById = {}; h.books.forEach(b => bookById[b.id] = b);
@@ -320,6 +327,17 @@ async function refreshList() {
     $("tree").innerHTML = html;
   } catch (e) { /* 무시 */ }
 }
+
+// 트리 정렬 토글 — 오래된 먼저(기본) / 최신 먼저
+$("sortbtn").onclick = () => {
+  const cur = localStorage.getItem("s2r_sort") || "asc";
+  const next = cur === "asc" ? "desc" : "asc";
+  localStorage.setItem("s2r_sort", next);
+  $("sortbtn").textContent = next === "asc" ? "오래된 먼저 ▼" : "최신 먼저 ▲";
+  refreshList();
+};
+// 초기 라벨
+if ((localStorage.getItem("s2r_sort") || "asc") === "desc") $("sortbtn").textContent = "최신 먼저 ▲";
 
 // 트리 접기/펼치기 — 시리즈·책 노드 토글
 function toggleNode(id) {
