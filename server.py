@@ -827,6 +827,8 @@ def _llm_translate_stream(text: str, lang: str):
         if GROQ_API_KEY:
             engines.append(("Groq", _groq_stream))
         last_err = None
+        if not engines:
+            raise RuntimeError("Free API 키가 없습니다 — config.py에 GEMINI_API_KEY 또는 GROQ_API_KEY를 넣으세요")
         for name, gen in engines:
             try:
                 it = iter(gen(text, lang))

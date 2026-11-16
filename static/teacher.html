@@ -457,7 +457,7 @@ async function fillBooks(sid) {
     const curB = localStorage.getItem("s2r_book") || "";
     if (curB && children.some(b => b.id == curB)) bs.value = curB;
     bs.onchange = () => localStorage.setItem("s2r_book", bs.value);
-  } catch (e) { /* 무시 */ }
+  } catch (e) { console.error("[books] 책 목록 로드 실패:", e); }
 }
 
 $("add_series").onclick = async () => {
