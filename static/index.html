@@ -96,14 +96,6 @@
       <select id="series_sel" style="flex:1; min-width:110px; min-height:36px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"><option>로딩 중…</option></select>
       <select id="book_sel" style="flex:1; min-width:110px; min-height:36px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"><option>로딩 중…</option></select>
     </div>
-    <div style="display:flex; gap:6px; margin-top:6px">
-      <input id="new_series" placeholder="새 시리즈 이름" style="flex:1; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:13px">
-      <button id="add_series" class="ratebtn" style="padding:8px 10px">📚 추가</button>
-    </div>
-    <div style="display:flex; gap:6px; margin-top:6px">
-      <input id="new_book" placeholder="새 책 이름 (예: the snow white)" style="flex:1; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:13px">
-      <button id="add_book" class="ratebtn" style="padding:8px 10px">📖 추가</button>
-    </div>
   </div>
 
   <div class="card" id="out" style="display:none">
@@ -237,37 +229,7 @@ async function fillBooks(sid) {
   } catch (e) { /* 무시 */ }
 }
 
-$("add_series").onclick = async () => {
-  const t = $("new_series").value.trim();
-  if (!t) return;
-  const r = await fetch("/api/books", { method: "POST",
-    body: new URLSearchParams({ title: t, parent_id: "0" }) });
-  if (r.ok) {
-    const j = await r.json();
-    localStorage.setItem("s2r_series", j.id);
-    localStorage.removeItem("s2r_book");
-    $("new_series").value = "";
-    await refreshBooks();
-  } else {
-    alert("시리즈 추가 실패 (" + r.status + ") — 서버 로그를 확인하세요");
-  }
-};
 
-$("add_book").onclick = async () => {
-  const t = $("new_book").value.trim();
-  const sid = $("series_sel").value;
-  if (!t || !sid) { alert("시리즈를 먼저 선택하세요"); return; }
-  const r = await fetch("/api/books", { method: "POST",
-    body: new URLSearchParams({ title: t, parent_id: sid }) });
-  if (r.ok) {
-    const j = await r.json();
-    localStorage.setItem("s2r_book", j.id);
-    $("new_book").value = "";
-    await refreshBooks();
-  } else {
-    alert("책 추가 실패 (" + r.status + ") — 서버 로그를 확인하세요");
-  }
-};
 
 refreshBooks();
 
