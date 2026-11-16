@@ -1105,9 +1105,15 @@ def api_translate(jid: str, text: str = Form(...)):
             for chunk in _llm_translate_stream(text, job.get("lang", "eng")):   # 동기 제너레이터 — async for 아님
                 acc.append(chunk)
                 yield chunk
+        except Exception as e:
+            print(f"[llm] 스트림 중단: {type(e).__name__}: {e} — 부분 저장 시도")
+            raise
         finally:
             if acc:
                 _db_save_translation(jid, "".join(acc))
+                print(f"[db] 번역 저장: {jid[:6]}… {len(acc)}청크")
+            else:
+                print(f"[db] 번역 저장 건너뜀: {jid[:6]}… — 수신된 청크 없음")
     return StreamingResponse(_stream_and_save(),
                              media_type="text/plain; charset=utf-8")
 
