@@ -1147,6 +1147,56 @@ async def image(jid: str):
     return FileResponse(UPLOADS / img, media_type="image/jpeg")
 
 
+@app.delete("/api/page/{jid}")
+async def delete_page(jid: str):
+    """페이지 삭제 — DB 행 + 사진·음성 파일 함께 제거."""
+    with _LOCK:
+        job = JOBS.pop(jid, None)
+    with _db() as conn:
+        row = conn.execute("SELECT image_path, audio_path FROM jobs WHERE id=?", (jid,)).fetchone()
+        conn.execute("DELETE FROM jobs WHERE id=?", (jid,))
+    if row:
+        for f in (row["image_path"], row["audio_path"]):
+            if f:
+                (UPLOADS / f).unlink(missing_ok=True)
+    return {"ok": True}
+
+
+@app.delete("/api/book/{bid}")
+async def delete_book(bid: int):
+    """책 삭제 — 그 안의 모든 페이지(파일 포함) + 책 행 제거."""
+    with _db() as conn:
+        rows = conn.execute("SELECT id, image_path, audio_path FROM jobs WHERE book_id=?", (bid,)).fetchall()
+        for r in rows:
+            with _LOCK:
+                JOBS.pop(r["id"], None)
+            for f in (r["image_path"], r["audio_path"]):
+                if f:
+                    (UPLOADS / f).unlink(missing_ok=True)
+        conn.execute("DELETE FROM jobs WHERE book_id=?", (bid,))
+        conn.execute("DELETE FROM books WHERE id=?", (bid,))
+    return {"ok": True}
+
+
+@app.delete("/api/series/{sid}")
+async def delete_series(sid: int):
+    """시리즈 삭제 — 그 안의 모든 책·페이지(파일 포함) + 시리즈 행 제거."""
+    with _db() as conn:
+        book_ids = [r["id"] for r in conn.execute("SELECT id FROM books WHERE parent_id=?", (sid,))]
+        for bid in book_ids:
+            rows = conn.execute("SELECT id, image_path, audio_path FROM jobs WHERE book_id=?", (bid,)).fetchall()
+            for r in rows:
+                with _LOCK:
+                    JOBS.pop(r["id"], None)
+                for f in (r["image_path"], r["audio_path"]):
+                    if f:
+                        (UPLOADS / f).unlink(missing_ok=True)
+            conn.execute("DELETE FROM jobs WHERE book_id=?", (bid,))
+        conn.execute("DELETE FROM books WHERE parent_id=?", (sid,))
+        conn.execute("DELETE FROM books WHERE id=?", (sid,))
+    return {"ok": True}
+
+
 @app.get("/teacher")
 async def teacher():
     return FileResponse(BASE / "static" / "teacher.html")

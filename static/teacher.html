@@ -282,11 +282,13 @@ async function refreshList() {
       const childBooks = h.books.filter(b => b.parent_id === s.id);
       const totalP = childBooks.reduce((n, b) => n + (byBook[b.id]?.length || 0), 0);
       html += `<div class="seriesnode">
-        <div class="seriestitle">📚 ${s.title} <span class="cnt">(${totalP}p)</span></div>`;
+        <div class="seriestitle">📚 ${s.title} <span class="cnt">(${totalP}p)</span>
+          <a href="#" onclick="delSeries(${s.id}, '${s.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>`;
       for (const b of childBooks) {
         const jobs = byBook[b.id] || [];
         html += `<div class="booknode">
-          <div class="booktitle">📖 ${b.title} <span class="cnt">(${jobs.length}p)</span></div>`;
+          <div class="booktitle">📖 ${b.title} <span class="cnt">(${jobs.length}p)</span>
+          <a href="#" onclick="delBook(${b.id}, '${b.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>`;
         html += renderPages(jobs, fmt);
         html += `</div>`;
       }
@@ -320,6 +322,7 @@ function renderPages(jobs, fmt) {
       <div class="pageacts">
         ${j.audio_path ? `<a href="/api/audio/${j.id}" class="act">🔊 원문</a>` : ""}
         ${j.translated ? `<a href="#" onclick="openJob('${j.id}', false); doTranslate(); return false" class="act">🌐 번역</a>` : ""}
+        <a href="#" onclick="delPage('${j.id}'); return false" class="act" style="color:#f87171">🗑 삭제</a>
       </div>
     </div>`;
   }
@@ -403,6 +406,28 @@ async function doTranslate() {
   }
 }
 $("tl").onclick = (e) => { e.preventDefault(); doTranslate(); };
+
+// 삭제 — 페이지/책/시리즈 (파일까지 함께 삭제, 확인창 있음)
+async function delPage(id) {
+  if (!confirm("이 페이지(사진·음성·번역)를 삭제할까요?")) return;
+  const r = await fetch("/api/page/" + id, { method: "DELETE" });
+  if (r.ok) { if (curId === id) { $("out").style.display = "none"; curId = ""; } refreshList(); }
+  else alert("삭제 실패: " + r.status);
+}
+
+async function delBook(bid, title) {
+  if (!confirm(`책 '${title}'과(와) 그 안의 모든 페이지를 삭제할까요?`)) return;
+  const r = await fetch("/api/book/" + bid, { method: "DELETE" });
+  if (r.ok) { if (localStorage.getItem("s2r_book") == bid) localStorage.removeItem("s2r_book"); refreshBooks(); refreshList(); }
+  else alert("삭제 실패: " + r.status);
+}
+
+async function delSeries(sid, title) {
+  if (!confirm(`시리즈 '${title}'과(와) 그 안의 모든 책·페이지를 삭제할까요?`)) return;
+  const r = await fetch("/api/series/" + sid, { method: "DELETE" });
+  if (r.ok) { if (localStorage.getItem("s2r_series") == sid) localStorage.removeItem("s2r_series"); refreshBooks(); refreshList(); }
+  else alert("삭제 실패: " + r.status);
+}
 
 // 언어 선택 — 폰과 공유되는 서버 기본값은 없으므로 로컬 저장만
 $("lang").value = localStorage.getItem("s2r_lang") || "eng";
