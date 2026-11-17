@@ -49,12 +49,17 @@ PORT = 9000                                 # 서버 포트 (방화벽 허용 �
 # ===== LLM 번역 설정 — 바꿀 값은 이 블록에서만 수정하세요 =====
 # API 키·무료 API 모델은 config.py에서 관리 (GitHub에 커밋되지 않음)
 try:
-    from config import GEMINI_API_KEY, GROQ_API_KEY, GEMINI_MODEL, GROQ_MODEL, LLM_ENGINE
+    from config import (GEMINI_API_KEY, GROQ_API_KEY, GEMINI_MODEL, GROQ_MODEL,
+                        LLM_ENGINE, TRANSLATE_STYLE)
 except ImportError:
     GEMINI_API_KEY = GROQ_API_KEY = ""
     GEMINI_MODEL = "gemini-2.5-flash"
     GROQ_MODEL = "llama-3.1-8b-instant"
     LLM_ENGINE = ""
+    TRANSLATE_STYLE = (
+        "다음 텍스트를 {target}로 번역하세요. "
+        "규칙: 아동 도서 번역체로 자연스럽게. 인물을 지칭할 때는 그, 그녀 대신 이름을 "
+        "사용해도 자연스러우면 이름으로. 번역문만 출력하고 설명은 출력하지 마세요.")
     print("[config] config.py 없음 — API 키는 config.py에 넣으세요 (README 참고)")
 LLM_MODEL_DIR = BASE / "Qwen3.5-9B-GGUF"   # 로컬 GGUF 폴더 (상대경로 ./Qwen3.5-9B-GGUF)
 LLM_MODEL_FILE = ""                        # 비우면 폴더의 .gguf 중 가장 큰 파일 자동 선택
@@ -717,9 +722,7 @@ def _strip_think_stream(chunks):
 def _gemini_stream(text: str, lang: str):
     """Gemini API 무료 티어 스트리밍 (SSE). 실패 시 Groq로 폴백은 호출부에서 처리."""
     target = LLM_TRANSLATE_TARGET.get(lang, "한국어")
-    prompt = (f"다음 텍스트를 {target}로 번역하세요. "
-              f"규칙: 아동 도서 번역체로 자연스럽게. 인물을 지칭할 때는 그, 그녀 대신 이름을 "
-              f"사용해도 자연스러우면 이름으로. 번역문만 출력하고 설명은 출력하지 마세요.\n\n"
+    prompt = (f"{TRANSLATE_STYLE.format(target=target)}\n\n"
               f"{text}")
     # 모델 폴백 체인 — 설정 모델이 404(폐기/오타)면 후보를 순서대로 시도
     gemini_candidates = [GEMINI_MODEL, "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]
@@ -788,9 +791,7 @@ def _gemini_stream_once(url: str, prompt: str):
 def _groq_stream(text: str, lang: str):
     """Groq API 무료 티어 스트리밍 (OpenAI 호환 SSE)."""
     target = LLM_TRANSLATE_TARGET.get(lang, "한국어")
-    prompt = (f"다음 텍스트를 {target}로 번역하세요. "
-              f"규칙: 아동 도서 번역체로 자연스럽게. 인물을 지칭할 때는 그, 그녀 대신 이름을 "
-              f"사용해도 자연스러우면 이름으로. 번역문만 출력하고 설명은 출력하지 마세요.\n\n"
+    prompt = (f"{TRANSLATE_STYLE.format(target=target)}\n\n"
               f"{text}")
     with requests.post("https://api.groq.com/openai/v1/chat/completions",
                        headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
@@ -847,9 +848,7 @@ def _llm_translate_stream(text: str, lang: str):
     # /no_think: Qwen 계열 프롬프트 스위치 / 마지막 "{target} 번역:" 큐로 출력 언어 고정.
     # 그래도 사고가 본문에 섞여 나오면 _strip_think_stream가 걷어내고,
     # num_predict 상한으로 무한 생성(사고 무한 출력)을 차단한다.
-    prompt = (f"/no_think 다음 텍스트를 {target}로 번역하세요. "
-              f"규칙: 아동 도서 번역체로 자연스럽게. 인물을 지칭할 때는 그, 그녀 대신 이름을 "
-              f"사용해도 자연스러우면 이름으로. 번역문만 출력하고 설명·사고과정은 출력하지 마세요.\n\n"
+    prompt = (f"/no_think {TRANSLATE_STYLE.format(target=target)}\n\n"
               f"{text}\n\n{target} 번역:")
     # /api/chat + think:false — Ollama 공식 경로. 다만 모델이 think를 지원하지
     # 않으면 Ollama가 500을 돌려주므로, 실패하면 think 키를 빼고 한 번 재시도.

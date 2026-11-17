@@ -15,3 +15,11 @@ GEMINI_MODEL = "gemini-3.1-flash-lite"    # 2026-11 기준 (3.8-flash는 부하 
 GROQ_MODEL = "openai/gpt-oss-120b"   # 무료 티어 (2026-11 기준: llama 계열은 유료 전환됨)
 
 LLM_ENGINE = ""    # "free" | "ollama" | "" (시작 시 선택 프롬프트)
+
+# 번역체 — 양쪽 엔진(Ollama + Free API)에 동일 적용. 자유롭게 수정하세요.
+# {target}은 언어 선택에 따라 자동 치환 (예: "한국어", "영어")
+TRANSLATE_STYLE = (
+    "다음 텍스트를 {target}로 번역하세요. "
+    "규칙: 아동 도서 번역체로 자연스럽게. 인물을 지칭할 때는 그, 그녀 대신 이름을 "
+    "사용해도 자연스러우면 이름으로. 번역문만 출력하고 설명은 출력하지 마세요."
+)
