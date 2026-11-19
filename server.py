@@ -49,18 +49,21 @@ PORT = 9000                                 # 서버 포트 (방화벽 허용 �
 # ===== LLM 번역 설정 — 바꿀 값은 이 블록에서만 수정하세요 =====
 # API 키·무료 API 모델은 config.py에서 관리 (GitHub에 커밋되지 않음)
 try:
-    from config import (GEMINI_API_KEY, GROQ_API_KEY, GEMINI_MODEL, GROQ_MODEL,
-                        LLM_ENGINE, TRANSLATE_STYLE)
+    from config import GEMINI_API_KEY, GROQ_API_KEY, GEMINI_MODEL, GROQ_MODEL, LLM_ENGINE
 except ImportError:
     GEMINI_API_KEY = GROQ_API_KEY = ""
     GEMINI_MODEL = "gemini-2.5-flash"
     GROQ_MODEL = "llama-3.1-8b-instant"
     LLM_ENGINE = ""
+    print("[config] config.py 없음 — API 키는 config.py에 넣으세요 (README 참고)")
+# 번역체 — config에 없으면 기본값 사용 (TRANSLATE_STYLE 누락 시에도 키가 무시되지 않게)
+try:
+    from config import TRANSLATE_STYLE
+except ImportError:
     TRANSLATE_STYLE = (
         "다음 텍스트를 {target}로 번역하세요. "
         "규칙: 아동 도서 번역체로 자연스럽게. 인물을 지칭할 때는 그, 그녀 대신 이름을 "
         "사용해도 자연스러우면 이름으로. 번역문만 출력하고 설명은 출력하지 마세요.")
-    print("[config] config.py 없음 — API 키는 config.py에 넣으세요 (README 참고)")
 LLM_MODEL_DIR = BASE / "Qwen3.5-9B-GGUF"   # 로컬 GGUF 폴더 (상대경로 ./Qwen3.5-9B-GGUF)
 LLM_MODEL_FILE = ""                        # 비우면 폴더의 .gguf 중 가장 큰 파일 자동 선택
 LLM_MODEL_CHOICES = ["free", "qwen3:14b", "qwen3:8b"]  # 1)Free API(Gemini→Groq) 2)14b 3)8b
