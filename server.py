@@ -40,6 +40,7 @@ class _ProactorNoiseFilter(logging.Filter):
                     and "ConnectionResetError" in msg)
 
 logging.getLogger("asyncio").addFilter(_ProactorNoiseFilter())
+logging.getLogger().addFilter(_ProactorNoiseFilter())   # 루트 로거에도 — uvicorn 로깅 우회 대응
 
 BASE = Path(__file__).resolve().parent
 UPLOADS = BASE / "uploads"
