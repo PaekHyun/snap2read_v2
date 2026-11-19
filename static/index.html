@@ -195,10 +195,8 @@ function poll(id) {
         (((j.tts_ms || 0) / 1000) || "?") + "s)" +
         " · 목소리 " + (LANG_NAME[$("lang").value] || $("lang").value) +
         " · " + (j.audio_ext === "wav" ? "PC 오프라인 음성(SAPI)" : "자연 음성(edge-tts)");
-      if ($("auto").checked) {
-        doTranslate();          // 자동읽기: 번역 먼저 시작 (스트리밍)
-        au.play().catch(() => {});   // 원문 읽어주기는 그대로 — 번역과 병렬
-      }
+      if ($("auto").checked) au.play().catch(() => {});   // 자동 재생 (체크 시)
+      doTranslate();          // 자동 번역 — 재생 체크와 무관하게 항상 실행
     } catch (e) { /* 네트워크 순간 끊김 — 다음 폴링에서 재시도 */ }
   }, 700);
 }

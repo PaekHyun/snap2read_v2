@@ -243,9 +243,9 @@ function openJob(id, autoplay) {
       }
       $("thumb").src = "/api/image/" + id;
       $("thumb").style.display = "block";
-      if (autoplay && $("auto").checked) {
-        doTranslate();          // 자동읽기: 번역 먼저 시작 (스트리밍)
-        au.play().catch(() => {});   // 원문 읽어주기는 그대로 — 번역과 병렬
+      if (autoplay) {
+        if ($("auto").checked) au.play().catch(() => {});   // 자동 재생 (체크 시)
+        doTranslate();          // 자동 번역 — 재생 체크와 무관하게 항상 실행
       }
       refreshList();
     } catch (e) { /* 폴링 오류 무시 — 다음 틱에서 재시도 */ }
