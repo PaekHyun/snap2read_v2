@@ -241,6 +241,7 @@ async function doTranslate() {
   const text = ($("edit").value || $("ts").textContent).trim();
   if (!id || !text) return;
   translating = true;
+  const t0 = Date.now();   // 번역 소요시간 측정 시작
   $("tl").style.opacity = ".5";
   const ko = $("ko");
   ko.style.display = "block"; ko.textContent = "";
@@ -259,6 +260,14 @@ async function doTranslate() {
       const { done, value } = await reader.read();
       if (done) break;
       ko.textContent += dec.decode(value, { stream: true });
+    }
+    // 번역 소요시간 갱신 — 재번역 시마다 최신 시간으로 교체
+    const tSec = ((Date.now() - t0) / 1000).toFixed(1);
+    const ms = $("ms").textContent;
+    if (ms.includes("⏱")) {
+      $("ms").textContent = ms.replace(/ · 목소리/, " · 번역 " + tSec + "s · 목소리");
+    } else {
+      $("ms").textContent = "⏱ 번역 " + tSec + "s";
     }
   } catch (e) {
     ko.textContent = "⚠️ 번역 중단: " + e.message;
