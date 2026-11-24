@@ -97,6 +97,8 @@
     </div>
     <button class="big" id="go">📷 이 태블릿에서 사진 찍기 / 선택</button>
     <input type="file" id="shot" accept="image/*" capture="environment">
+    <button class="big" id="gomulti" style="margin-top:8px; background:#1e40af">📚 여러 파일 읽기 (번호 순)</button>
+    <input type="file" id="shotmulti" accept="image/*" multiple>
   </div>
 
   <div class="card" id="out" style="display:none">
@@ -395,6 +397,67 @@ $("shot").onchange = async (e) => {
   } catch (err) { $("go").disabled = false; fail(String(err.message || err)); }
 };
 $("go").onclick = () => $("shot").click();
+
+// 여러 파일 읽기 — 파일명 앞번호 기준 오름차순 정렬 후 순차 처리
+
+$("gomulti").onclick = () => $("shotmulti").click();
+
+// 자연 정렬 — 파일명의 숫자를 숫자로 비교 (2 < 10)
+function naturalSort(a, b) {
+  return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+}
+
+$("shotmulti").onchange = async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  files.sort(naturalSort);   // 앞번호가 먼저
+  const total = files.length;
+  let lastId = "";
+  for (let i = 0; i < total; i++) {
+    const f = files[i];
+    $("out").style.display = "block";
+    $("err").textContent = ""; $("ko").textContent = ""; $("ko").style.display = "none";
+    $("editbox").style.display = "none"; $("rr").style.display = "none";
+    $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
+    $("thumb").style.display = "none";
+    $("spin").style.display = "inline-block";
+    $("st").textContent = `📚 ${i + 1}/${total} — ${f.name} 전송 중…`;
+    $("gomulti").disabled = true;
+    try {
+      const fd = new FormData();
+      fd.append("image", f);
+      fd.append("lang", $("lang").value);
+      fd.append("book_id", $("book_sel").value || "0");
+      const r = await fetch("/api/process", { method: "POST", body: fd });
+      if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
+      const { id } = await r.json();
+      lastId = id;
+      // 완료까지 대기 — 폴링
+      await new Promise((resolve) => {
+        const poll = setInterval(async () => {
+          try {
+            const j = await (await fetch("/api/status/" + id)).json();
+            if (j.status === "error") { clearInterval(poll); resolve(); return; }
+            $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: ${STAGE[j.status] || j.status}`;
+            if (j.text) $("ts").textContent = j.text;
+            if (j.status === "done") {
+              clearInterval(poll);
+              $("spin").style.display = "none"; $("st").textContent = `📚 ${i + 1}/${total} 완료`;
+              resolve();
+            }
+          } catch (err) { /* 무시 */ }
+        }, 700);
+      });
+    } catch (err) {
+      $("st").textContent = `⚠️ ${i + 1}/${total} 실패: ${err.message || err}`;
+      $("spin").style.display = "none";
+      await new Promise(r2 => setTimeout(r2, 1500));   // 실패 표시 잠깐 보여주기
+    }
+  }
+  $("gomulti").disabled = false;
+  e.target.value = "";   // 같은 파일 재선택 가능하게
+  if (lastId) openJob(lastId, true);   // 마지막 파일 자동 열기 — 번역·재생
+};
 
 // 수정 후 다시 읽기
 $("rr").onclick = async (e) => {
