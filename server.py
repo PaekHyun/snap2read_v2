@@ -907,15 +907,18 @@ def _llm_translate_stream(text: str, lang: str):
 async def _run_job(jid: str, img_path: Path, lang: str):
     job = JOBS[jid]
     job["lang"] = lang
+    fname = job.get("image") or img_path.name
     loop = asyncio.get_running_loop()
     t0 = time.time()
     try:
         # 1) OCR
         job["status"] = "ocr"
+        print(f"[작업 {jid[:6]}] {fname} — 글자 인식 시작")
         t_ocr = time.time()
         text = await loop.run_in_executor(None, ocr_image, str(img_path), lang)
         job["ocr_ms"] = int((time.time() - t_ocr) * 1000)
         job["text"] = text
+        print(f"[작업 {jid[:6]}] {fname} — 글자 인식 완료 ({job['ocr_ms']/1000:.1f}초, {len(text)}자)")
         if not text:
             job["status"] = "error"
             job["error"] = "글자를 인식하지 못했습니다. 페이지를 더 밝고 정면으로, 가까이 찍어보세요."
@@ -923,6 +926,7 @@ async def _run_job(jid: str, img_path: Path, lang: str):
 
         # 2) TTS — edge-tts → SAPI 대체
         job["status"] = "tts"
+        print(f"[작업 {jid[:6]}] {fname} — 음성 생성 시작")
         t_tts = time.time()
         spoken = _clean_for_tts(text)
         audio = UPLOADS / f"{jid}.mp3"
@@ -940,10 +944,13 @@ async def _run_job(jid: str, img_path: Path, lang: str):
         job["status"] = "done"
         job["ms"] = int((time.time() - t0) * 1000)
         job["tts_ms"] = int((time.time() - t_tts) * 1000)
+        print(f"[작업 {jid[:6]}] {fname} — 음성 완료 ({job['tts_ms']/1000:.1f}초, {job['audio_ext']})")
+        print(f"[작업 {jid[:6]}] {fname} — 전체 완료 (총 {job['ms']/1000:.1f}초)")
         _db_upsert_job(job)
     except Exception as exc:  # 절대 조용히 죽지 않게
         job["status"] = "error"
         job["error"] = f"{type(exc).__name__}: {exc}"
+        print(f"[작업 {jid[:6]}] {fname} — 실패: {job['error']}")
         _db_upsert_job(job)
 
 
@@ -1111,6 +1118,9 @@ def api_translate(jid: str, text: str = Form(...)):
         raise HTTPException(503, f"LLM 번역 사용 불가: {LLM_REASON or '준비 중입니다 — 1~2분 후 다시 시도'}")
     async def _stream_and_save():
         acc = []
+        fname = job.get("image", "")
+        t_tr = time.time()
+        print(f"[번역 {jid[:6]}] {fname} — 번역 시작 ({LLM_OLLAMA_NAME or 'free'})")
         try:
             for chunk in _llm_translate_stream(text, job.get("lang", "eng")):   # 동기 제너레이터 — async for 아님
                 acc.append(chunk)
@@ -1121,9 +1131,9 @@ def api_translate(jid: str, text: str = Form(...)):
         finally:
             if acc:
                 _db_save_translation(jid, "".join(acc))
-                print(f"[db] 번역 저장: {jid[:6]}… {len(acc)}청크")
+                print(f"[번역 {jid[:6]}] {fname} — 완료 ({(time.time()-t_tr):.1f}초, {len(acc)}청크, {len(''.join(acc))}자)")
             else:
-                print(f"[db] 번역 저장 건너뜀: {jid[:6]}… — 수신된 청크 없음")
+                print(f"[번역 {jid[:6]}] {fname} — 실패 (수신된 청크 없음, {(time.time()-t_tr):.1f}초)")
     return StreamingResponse(_stream_and_save(),
                              media_type="text/plain; charset=utf-8")
 
