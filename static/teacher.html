@@ -432,21 +432,25 @@ $("shotmulti").onchange = async (e) => {
       if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
       const { id } = await r.json();
       lastId = id;
-      // 완료까지 대기 — 폴링
+      // 완료까지 대기 — 폴링 (타임아웃 10분 — 무한 대기 방지)
+      const started = Date.now();
       await new Promise((resolve) => {
         const poll = setInterval(async () => {
           try {
             const j = await (await fetch("/api/status/" + id)).json();
             if (j.status === "error") { clearInterval(poll); resolve(); return; }
-            $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: ${STAGE[j.status] || j.status}`;
+            const elapsed = Math.round((Date.now() - started) / 1000);
+            $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: ${STAGE[j.status] || j.status} (${elapsed}초)`;
             if (j.text) $("ts").textContent = j.text;
             if (j.status === "done") {
               clearInterval(poll);
-              $("spin").style.display = "none"; $("st").textContent = `📚 ${i + 1}/${total} 완료`;
+              $("spin").style.display = "none"; $("st").textContent = `📚 ${i + 1}/${total} 완료 (${elapsed}초)`;
               resolve();
             }
           } catch (err) { /* 무시 */ }
         }, 700);
+        // 타임아웃 — 10분 넘으면 다음 파일로 진행
+        setTimeout(() => { clearInterval(poll); resolve(); }, 10 * 60 * 1000);
       });
     } catch (err) {
       $("st").textContent = `⚠️ ${i + 1}/${total} 실패: ${err.message || err}`;
