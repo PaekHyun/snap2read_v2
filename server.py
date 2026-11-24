@@ -231,6 +231,7 @@ def _ocr_paddle(path: str, lang: str) -> str:
     from paddleocr import PaddleOCR
     engine_name = f"_paddle_{lang}"
     if not hasattr(app.state, engine_name):
+        print(f"[ocr] 엔진 생성: {engine_name} (이후 요청은 캐시 재사용)")
         lang_code = _PADDLE_LANG.get(lang, "en")
         # 필수 2개(det/rec)만 있는지 검사 — 방향 모델(textline/doc)은 선택
         local_ok = (PADDLE_MODEL_DIRS["det"].is_dir()
