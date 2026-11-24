@@ -265,6 +265,7 @@ def _ocr_paddle(path: str, lang: str) -> str:
                       f"{type(e).__name__}: {e}")
         try:
             eng = PaddleOCR(use_textline_orientation=True, lang=lang_code,
+                            use_doc_unwarping=False,   # UVDoc 다운로드 차단 — 외부 모델 서버 접속 불가 환경 대응
                             enable_mkldnn=False)
         except TypeError:
             eng = PaddleOCR(use_angle_cls=True, show_log=False, lang=lang_code)
