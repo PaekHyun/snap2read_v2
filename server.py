@@ -490,7 +490,12 @@ def _choose_model(have, tags):
         print(f"[llm] 비활성: {LLM_REASON}")
         return ""
     # 선택 목록 구성: free는 키가 있을 때만 포함
+    # 설치된 Ollama 모델을 자동으로 선택지에 포함 — ollama pull만 하면 새 모델이 메뉴에 나타남
     cands = [c for c in LLM_MODEL_CHOICES if (c == "free" and free_ok) or (c != "free" and avail(c))]
+    for n in have:
+        base_name = n.split(":")[0]
+        if not any(c == n or c.split(":")[0] == base_name for c in cands):
+            cands.append(n)   # 설치됐지만 목록에 없는 모델 — 자동 추가
     if not cands:
         LLM_REASON = ("설치된 번역 모델이 없습니다 — 다음 중 하나를 받으세요: "
                       + " / ".join(f"ollama pull {c}" for c in LLM_MODEL_CHOICES))
