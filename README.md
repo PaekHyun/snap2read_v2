@@ -7,10 +7,13 @@ Snap. Translate. Read aloud.
 
 - 정확도: PaddleOCR **PP-OCRv6 medium** (50개 언어 단일 인식 모델, 그림 배경 오인식 최소화)
 - 속도: GPU에서 페이지 1장 **0.3~1초** (서버 시작 시 자동 워밍업)
-- **OCR 결과 수정**: 인식된 텍스트를 화면에서 직접 고치고 `🔁 다시 읽기` → 수정된 문장으로 음성 재생성
-- **LLM 번역**: 로컬 Ollama(qwen3:14b/8b)로 오프라인·무제한 한국어 번역 — 사고과정(thinking) 자동 제거
-- **Teacher 모드**: 폰으로 찍으면 태블릿(`/teacher`)에 자동 수신 — 태블릿에서 수정·재생·번역·저장
-- 음성: edge-tts(자연 음성 MP3) → 실패 시 Windows SAPI(오프라인 WAV) 자동 대체
+- **OCR 결과 수정**: 인식된 텍스트를 화면에서 직접 고치고 `🔁 다시 읽기` → 수정된 문장으로 음성 재생성 (수정본·새 음성 자동 DB 저장 — 트리에서 다시 열면 복원)
+- **LLM 번역**: Free API(Gemini→Groq) 또는 로컬 Ollama(qwen3:14b/8b) — 번역 결과 자동 DB 저장, 트리에서 다시 열면 즉시 표시
+- **히스토리 트리**: 시리즈 > 책 > 페이지 3단 트리 — 클릭하면 사진·원문·번역·음성 전부 복원, 정렬 토글(오래된/최신 먼저), 페이지·책·시리즈 개별 삭제
+- **여러 파일 읽기**: teacher에서 여러 사진을 한 번에 선택 — 파일명 앞번호 순(자연 정렬)으로 순차 처리, 진행 표시(3/13 — 파일명: 단계 (경과초))
+- **단계별 로그**: 서버 콘솔에 `[작업 id] 파일명 — 글자 인식 시작/완료(0.8초)` `[번역 id] 파일명 — 완료(3.4초)` 형식으로 표시
+- **Teacher 모드**: 폰으로 찍으면 태블릿(`/teacher`)에 자동 수신 — 태블릿에서 수정·재생·번역·저장 (수동으로 과거 페이지를 열어도 최신 작업으로 되돌아가지 않음)
+- 음성: edge-tts(자연 음성 MP3) → 실패 시 Windows SAPI(오프라인 WAV) 자동 대체 — 형식은 자동 결정, 다운로드 버튼은 기기 저장용(오프라인 재생·공유)
 
 ---
 
@@ -134,6 +137,10 @@ snap2read/
 ## LLM 번역 (3가지 엔진)
 
 번역은 시작 시 선택합니다 — **1) Free API (Gemini→Groq 자동 폴백) 2) qwen3:14b 3) qwen3:8b**.
+- **설치된 Ollama 모델 자동 감지**: `ollama pull`로 받은 모델은 server.py 수정 없이 시작 메뉴에 자동 표시
+- **번역체 커스터마이즈**: `config.py`의 `TRANSLATE_STYLE` — 양쪽 엔진(로컬/API)에 동일 적용, 자유 수정 가능 (없으면 기본 아동 도서 번역체)
+- **자동 번역**: 촬영·트리 열기 시 자동 실행 — "자동 재생" 체크와 무관하게 항상 동작 (체크는 소리만 제어)
+- **번역 소요시간**: 상태줄에 `번역 X.Xs` 표시 — 재번역하면 새 값으로 갱신
 
 ### Free API (무료, 로컬 GPU 불필요) ⭐추천
 
@@ -167,9 +174,13 @@ ollama pull qwen3:8b      # 8GB GPU 권장 (≈5GB)
 폰으로 찍으면 태블릿에 자동으로 나타나는 교사용 화면:
 
 - 접속: `https://<PC IP>:9000/teacher` (또는 메인 화면 우측 상단 "교사용 화면 →")
-- **폰 업로드 자동 수신** (1.5초 내) — 태블릿에서 읽어주기·수정·번역·MP3 저장 전부 가능
+- **폰 업로드 자동 수신** (4초 폴링) — 태블릿에서 읽어주기·수정·번역·MP3 저장 전부 가능
 - 태블릿에서 직접 사진 촬영도 가능
-- 최근 10개 작업 목록에서 다시 열기
+- **여러 파일 읽기**: `📚 여러 파일 읽기 (번호 순)` 버튼 — 여러 사진 선택 시 파일명 앞번호 기준 자연 정렬(2 < 10)로 순차 처리, 진행 표시·파일당 10분 타임아웃
+- **3단 트리 히스토리**: 시리즈 > 책 > 페이지 — 클릭하면 사진·원문·**저장된 번역**·음성 전부 복원 (저장된 번역이 있으면 재번역 안 함)
+- **정렬 토글**: `오래된 먼저 ▼`(기본 — 최근 스캔본이 맨 아래) / `최신 먼저 ▲` 전환, 선택 유지
+- **삭제**: 페이지/책/시리즈 개별 삭제 (사진·음성 파일까지 함께, 확인창 있음)
+- **책 정보**: teacher에서 시리즈/책 생성·선택 — 폰에서는 선택만 (생성은 teacher 전용)
 
 ## Windows 부팅 시 자동 실행 / 바로가기 실행
 
@@ -205,8 +216,10 @@ powershell -ExecutionPolicy Bypass -File .\register_autostart.ps1 -Remove
    - `/api/chat` + `think:false` → 500 시 think 키 제거 재시도
    - 스트림에서 `<think…</think` 사고 블록 실시간 제거 + `num_predict` 상한(무한 생성 차단)
    - 스트리밍으로 UI에 실시간 표시
-3. **수정·다시 읽기**: 완료 후 텍스트 박스에서 직접 수정 → `🔁 다시 읽기`로 새 음성 생성 (캐시 우회 URL로 재생)
-4. **TTS**: edge-tts(MP3) → 실패 시 Windows SAPI(WAV) 자동 대체
+3. **수정·다시 읽기**: 완료 후 텍스트 박스에서 직접 수정 → `🔁 다시 읽기`로 새 음성 생성 (캐시 우회 URL로 재생) — 수정본·새 음성 자동 DB 저장, 트리에서 다시 열면 복원
+4. **TTS**: edge-tts(MP3) → 실패 시 Windows SAPI(WAV) 자동 대체 — 소요시간은 텍스트 길이에 비례 (edge-tts는 네트워크 왕복 포함)
+5. **DB 영속**: 모든 기록(사진·음성·원문·수정본·번역)은 `uploads/snap2read.db`에 저장 — 서버 재시작 후에도 트리에서 전부 복원. **서버 이동 시 `uploads/` 폴더 하나만 복사**하면 히스토리 전체 이동 (API 키는 `config.py` 별도 복사)
+6. **UVDoc(문서 펴기 모델)**: 기본 파이프라인이 자동 다운로드를 시도하나 네트워크 차단 환경에서는 실패 반복 — 서버가 `use_doc_unwarping=False`로 비활성화. 필요하면 `~\.paddlex\official_models\UVDoc\`에 수동 배치 (HuggingFace `PaddlePaddle/UVDoc` — pip 패키지 아님)
 
 ## API
 
@@ -220,6 +233,11 @@ powershell -ExecutionPolicy Bypass -File .\register_autostart.ps1 -Remove
 | `GET /api/image/{id}` | 업로드된 원본 사진 |
 | `GET /api/latest` | 최신 작업 ID (teacher 자동 수신용) |
 | `GET /api/jobs` | 최근 10개 작업 목록 (teacher 목록용) |
+| `GET /api/history` | 전체 히스토리 (DB 영속 — 트리 UI용) |
+| `GET /api/job/{id}` | 단건 상세 (사진·원문·번역·음성 복원) |
+| `GET /api/books` | 시리즈/책 목록 (parent_id 지원) |
+| `POST /api/books` | 시리즈/책 생성 |
+| `DELETE /api/page/{id}` | 페이지 삭제 (사진·음성 파일 포함) |
 | `GET /teacher` | 교사용 화면 (태블릿) |
 
 ## 트러블슈팅 (실전에서 확인된 것들)
@@ -236,6 +254,10 @@ powershell -ExecutionPolicy Bypass -File .\register_autostart.ps1 -Remove
 | `TooManyRequests` | — (번역 기능은 제거됨) | — |
 | 포트 9000 충돌 (`error 10048`) | 이전 서버 프로세스 생존 | 이전 창 `Ctrl+C` 또는 작업 관리자에서 python 종료 |
 | `WARNING: Invalid HTTP request received.` 반복 | 서버는 HTTPS인데 폰이 http로 접속 시도 (https 강제 전환 실패 흔적) | 무해 — 폰에서 `https://<PC IP>:9000`으로 접속. 서버가 HTTP인데 이 경고가 나오면 반대로 폰이 https로 시도 중 → 인증서 생성(`python generate_cert.py`) 후 재시작 |
+| `ConnectionResetError (WinError 10054)` 반복 | 폴링 연결 종료의 정상 부산물 (Proactor 이벤트 루프) | 무해 — 서버가 자동 필터링 (루트 로거 포함) |
+| `UVDoc` 다운로드 실패 반복 (huggingface/aistudio/modelscope 타임아웃) | PaddleOCR 기본 파이프라인의 문서 펴기 모델 — 네트워크 차단 환경 | 서버가 `use_doc_unwarping=False`로 비활성화. 필요하면 `~\.paddlex\official_models\UVDoc\`에 수동 배치 (pip 패키지 아님 — HF에서 4개 파일 직접 받기) |
+| `정보: 제공된 패턴에 해당되는 파일을 찾지 못했습니다` | paddle 초기화 중 GPU 탐색의 `where` 호출 실패 | 무해 — 서버 동작에 영향 없음 |
+| 방화벽으로 paddle-gpu 설치 불가 | `paddlepaddle.org.cn` 접속 차단 | 집 PC에서 `pip download paddlepaddle-gpu==3.2.1 -i <인덱스> -d wheels` → `wheels/` 폴더를 회사 PC로 복사 → `pip install --no-index --find-links wheels paddlepaddle-gpu==3.2.1` (휠 파일 위치는 자유 — 가상환경 활성화 후 경로 지정) |
 
 ## 구성
 
@@ -252,10 +274,13 @@ powershell -ExecutionPolicy Bypass -File .\register_autostart.ps1 -Remove
 | `download_page.ipynb` | HuggingFace 모델 4종 이어받기 노트북 (진행바·중단 재개) |
 | `download_models.py` | 모델 다운로더 스크립트판 (`--legacy` v5 / `--all` 언어별) |
 | `register_autostart.ps1` | Windows 로그온 자동실행 등록/제거 |
-| `uploads/` | 업로드 사진·생성 음성 캐시 (커밋 제외) |
+| `uploads/` | 업로드 사진·생성 음성 + **`snap2read.db`(히스토리 전체)** — 폴더 하나 복사로 서버 이동 가능 (커밋 제외) |
 
 ## 참고
 
 - API 키 불필요. TTS는 온라인(실패 시 SAPI 대체), OCR은 오프라인 동작.
 - 모델 폴더(총 ~150MB)는 `.gitignore` 제외 — repo에 커밋하지 않음.
 - 생성 음성·사진은 `uploads/`에 남습니다 — 공용 PC라면 주기적으로 정리하세요.
+- **서버 이동 체크리스트**: `uploads/` 폴더(사진·음성·DB) + `config.py`(API 키) 복사 → 코드는 git clone, OCR 모델은 `download_page.ipynb`로 재다운로드 가능 (선택: 모델 폴더·인증서도 복사)
+- **음성 파일 형식**: edge-tts 성공 시 mp3, 실패 시 wav — 자동 결정. `⬇ MP3/WAV 저장` 버튼은 서버 PC의 파일을 기기로 내려받는 용도 (오프라인 재생·공유)
+- **TTS 소요시간**: edge-tts는 네트워크 왕복이 포함되어 텍스트 길이에 비례 (짧은 페이지 1~3초, 긴 페이지 5~10초). SAPI 폴백은 1~3초. 서버 로그의 `음성 완료 (X.X초, 형식)`으로 확인 가능
