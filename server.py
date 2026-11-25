@@ -953,8 +953,12 @@ async def _run_job(jid: str, img_path: Path, lang: str):
         job["status"] = "ocr"
         print(f"[작업 {jid[:6]}] {fname} — 글자 인식 시작")
         t_ocr = time.time()
-        with _OCR_LOCK:   # PaddleOCR 동시 호출 직렬화 — 파이프라인 겹침 크래시 방지
-            text = await loop.run_in_executor(None, ocr_image, str(img_path), lang)
+        # PaddleOCR 동시 호출 직렬화 — 락은 executor 스레드 안에서 잡는다
+        # (코루틴에서 threading.Lock을 with로 잡으면 이벤트 루프가 블로킹되어 전체 서버 멈춤)
+        def _ocr_locked():
+            with _OCR_LOCK:
+                return ocr_image(str(img_path), lang)
+        text = await loop.run_in_executor(None, _ocr_locked)
         job["ocr_ms"] = int((time.time() - t_ocr) * 1000)
         job["text"] = text
         print(f"[작업 {jid[:6]}] {fname} — 글자 인식 완료 ({job['ocr_ms']/1000:.1f}초, {len(text)}자)")
