@@ -24,3 +24,5 @@ snap2read.db
 *.bak
 *.bak.lock
 *.bak.meta
+
+uploads.zip
