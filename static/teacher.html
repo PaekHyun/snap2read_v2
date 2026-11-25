@@ -429,24 +429,30 @@ $("shotmulti").onchange = async (e) => {
   const total = files.length;
   let lastId = "";
   multiBusy = true;   // watcher 자동수신 억제 — 중간 파일마다 번역 요청이 겹쳐 스킵되는 것 방지
+  // 파이프라인: 파일 N의 번역 중 파일 N+1의 OCR+TTS를 겹쳐 실행 — 총 시간 단축
+  // 번역은 순차 유지 (doTranslate 가드) — 스킵 방지
+  const upload = async (f) => {
+    const fd = new FormData();
+    fd.append("image", f);
+    fd.append("lang", $("lang").value);
+    fd.append("book_id", $("book_sel").value || "0");
+    const r = await fetch("/api/process", { method: "POST", body: fd });
+    if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
+    return (await r.json()).id;
+  };
   for (let i = 0; i < total; i++) {
     const f = files[i];
-    $("out").style.display = "block";
-    $("err").textContent = ""; $("ko").textContent = ""; $("ko").style.display = "none";
-    $("editbox").style.display = "none"; $("rr").style.display = "none";
-    $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
-    $("thumb").style.display = "none";
-    $("spin").style.display = "inline-block";
-    $("st").textContent = `📚 ${i + 1}/${total} — ${f.name} 전송 중…`;
-    $("gomulti").disabled = true;
+    const isLast = i === total - 1;
     try {
-      const fd = new FormData();
-      fd.append("image", f);
-      fd.append("lang", $("lang").value);
-      fd.append("book_id", $("book_sel").value || "0");
-      const r = await fetch("/api/process", { method: "POST", body: fd });
-      if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
-      const { id } = await r.json();
+      $("out").style.display = "block";
+      $("err").textContent = ""; $("ko").textContent = ""; $("ko").style.display = "none";
+      $("editbox").style.display = "none"; $("rr").style.display = "none";
+      $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
+      $("thumb").style.display = "none";
+      $("spin").style.display = "inline-block";
+      $("st").textContent = `📚 ${i + 1}/${total} — ${f.name} 전송 중…`;
+      $("gomulti").disabled = true;
+      const id = await upload(f);
       lastId = id;
       // 완료까지 대기 — 폴링 (타임아웃 10분 — 무한 대기 방지)
       const started = Date.now();
@@ -456,23 +462,42 @@ $("shotmulti").onchange = async (e) => {
             const j = await (await fetch("/api/status/" + id)).json();
             if (j.status === "error") { clearInterval(poll); resolve(); return; }
             const elapsed = Math.round((Date.now() - started) / 1000);
-            $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: ${STAGE[j.status] || j.status} (${elapsed}초)`;
+            const next = isLast ? "" : ` · ${files[i + 1].name}: 대기 중…`;
+            $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: ${STAGE[j.status] || j.status} (${elapsed}초)${next}`;
             if (j.text) $("ts").textContent = j.text;
             if (j.status === "done") {
               clearInterval(poll);
-              $("spin").style.display = "none"; $("st").textContent = `📚 ${i + 1}/${total} 완료 (${elapsed}초)`;
               resolve();
             }
           } catch (err) { /* 무시 */ }
         }, 700);
-        // 타임아웃 — 10분 넘으면 다음 파일로 진행
         setTimeout(() => { clearInterval(poll); resolve(); }, 10 * 60 * 1000);
       });
-      // 자동 번역 — 각 파일 완료 후 즉시 실행하고 완료까지 대기 (순차 보장, 스킵 방지)
-      if (lastId) {
-        $("tl").dataset.job = lastId;
+      // 파이프라인: 다음 파일 업로드를 번역 시작 전에 발사 — OCR+TTS가 번역과 겹침
+      let nextId = "";
+      if (!isLast) {
+        upload(files[i + 1]).then(nid => { nextId = nid; }).catch(() => {});
+      }
+      // 자동 번역 — 완료까지 대기 (순차 보장, 스킵 방지)
+      if (id) {
+        $("tl").dataset.job = id;
         $("edit").value = $("ts").textContent;
+        const t0 = Date.now();
         await doTranslate();
+        const tSec = Math.round((Date.now() - t0) / 1000);
+        $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: 번역 완료 (${tSec}초)`;
+      }
+      // 다음 파일의 done 대기 — 이미 OCR+TTS 진행 중이므로 곧 완료
+      if (nextId) {
+        await new Promise((resolve) => {
+          const poll2 = setInterval(async () => {
+            try {
+              const j2 = await (await fetch("/api/status/" + nextId)).json();
+              if (j2.status === "error" || j2.status === "done") { clearInterval(poll2); resolve(); return; }
+            } catch (err) { /* 무시 */ }
+          }, 700);
+          setTimeout(() => { clearInterval(poll2); resolve(); }, 10 * 60 * 1000);
+        });
       }
     } catch (err) {
       $("st").textContent = `⚠️ ${i + 1}/${total} 실패: ${err.message || err}`;
