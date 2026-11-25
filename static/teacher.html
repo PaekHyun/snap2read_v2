@@ -151,7 +151,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const STAGE = { queued:"대기 중…", ocr:"글자 인식 중…", tts:"목소리 만드는 중…" };
-let polling = null, watcher = null, curId = "", latestSeen = "";   // latestSeen: 마지막 자동수신 작업 — 수동 클릭 후 최신으로 되돌리는 버그 방지
+let polling = null, watcher = null, curId = "", latestSeen = "", multiBusy = false;   // latestSeen: 마지막 자동수신 작업 — 수동 클릭 후 최신으로 되돌리는 버그 방지 / multiBusy: 여러 파일 처리 중 watcher 억제
 
 function fail(msg) {
   if (polling) clearInterval(polling);
@@ -263,7 +263,8 @@ function startWatcher() {
       const r = await (await fetch("/api/latest")).json();
       // 새 작업만 자동 열기 — latestSeen 기준. 수동으로 과거 페이지를 열어도
       // curId가 바뀌어도 latestSeen은 그대로라 마지막 사진으로 되돌아가지 않음.
-      if (r.id && r.id !== latestSeen) { latestSeen = r.id; openJob(r.id, true); }
+      // multiBusy: 여러 파일 처리 중에는 자동수신 억제 — 중간 파일의 번역 스킵 방지
+      if (!multiBusy && r.id && r.id !== latestSeen) { latestSeen = r.id; openJob(r.id, true); }
     } catch (e) { /* 무시 */ }
   }, 4000);   // 1.5초 → 4초 — 여러 탭 열어두면 요청 폭증 (로그 난사 방지)
 }
@@ -415,6 +416,7 @@ $("shotmulti").onchange = async (e) => {
   files.sort(naturalSort);   // 앞번호가 먼저
   const total = files.length;
   let lastId = "";
+  multiBusy = true;   // watcher 자동수신 억제 — 중간 파일마다 번역 요청이 겹쳐 스킵되는 것 방지
   for (let i = 0; i < total; i++) {
     const f = files[i];
     $("out").style.display = "block";
@@ -462,7 +464,8 @@ $("shotmulti").onchange = async (e) => {
   }
   $("gomulti").disabled = false;
   e.target.value = "";   // 같은 파일 재선택 가능하게
-  if (lastId) openJob(lastId, true);   // 마지막 파일 자동 열기 — 번역·재생
+  multiBusy = false;   // watcher 자동수신 재개
+  if (lastId) { latestSeen = lastId; openJob(lastId, true); }   // 마지막 파일 자동 열기 — 번역·재생
 };
 
 // 수정 후 다시 읽기
