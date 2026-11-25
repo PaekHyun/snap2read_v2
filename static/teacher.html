@@ -21,6 +21,20 @@
     background: rgba(30,41,59,.75); border: 1px solid #334155; border-radius: 16px;
     padding: 16px; margin-bottom: 14px; backdrop-filter: blur(6px);
   }
+  /* 2단 레이아웃 — 왼쪽 작업 영역 / 오른쪽 히스토리 트리 (독립 스크롤, 탐색기처럼 항상 보임) */
+  .layout { display: flex; gap: 14px; align-items: flex-start; }
+  .layout > .maincol { flex: 1; min-width: 0; }
+  #listcard {
+    width: 340px; flex-shrink: 0;
+    position: sticky; top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    margin-bottom: 0;
+  }
+  @media (max-width: 900px) {
+    .layout { display: block; }
+    #listcard { width: auto; max-height: none; position: static; }
+  }
   label { font-size: 12px; color: #94a3b8; display: block; margin-bottom: 6px; }
   input[type="file"] { display: none; }
   #series_sel, #book_sel { display: block; flex: 1; min-width: 120px; min-height: 36px; padding: 8px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; }
@@ -78,6 +92,8 @@
   <h1>📖 snap2read — 교사용</h1>
   <div class="sub">폰에서 찍은 사진이 자동으로 이 화면에 표시됩니다 · 키보드로 바로 수정 가능</div>
 
+  <div class="layout">
+  <div class="maincol">
   <div class="card">
     <label for="lang">책의 언어 (폰에서 설정한 값과 동기화됨)</label>
     <select id="lang">
@@ -140,6 +156,7 @@
       <button id="add_book" class="ratebtn" style="padding:8px 10px">📖 추가</button>
     </div>
   </div>
+  </div>   <!-- /maincol -->
 
   <div class="card" id="listcard" style="display:none">
     <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)
@@ -147,6 +164,7 @@
     </label>
     <div id="tree" class="empty"></div>
   </div>
+  </div>   <!-- /layout -->
 
 <script>
 const $ = id => document.getElementById(id);
