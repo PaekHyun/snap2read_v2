@@ -25,7 +25,7 @@
   .layout { display: flex; gap: 14px; align-items: flex-start; }
   .layout > .maincol { flex: 1; min-width: 0; }
   #listcard {
-    width: 340px; flex-shrink: 0;
+    flex: 1; min-width: 0;   /* 왼쪽 작업 영역과 동일 폭 (50/50 분할) */
     position: sticky; top: 12px;
     max-height: calc(100vh - 24px);
     overflow-y: auto;
