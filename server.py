@@ -73,6 +73,7 @@ LLM_OLLAMA_NAME = ""                       # 비우면 시작 시 위 목록에�
 LLM_OLLAMA_PORT = 11434                    # Ollama 포트
 LLM_TRANSLATE_TARGET = {"eng": "한국어", "kor": "영어"}   # 책 언어 → 번역 목표 언어 (없으면 한국어)
 LLM_KEEP_ALIVE = "12h"                     # 모델 GPU 상주 시간
+_LAST_ENGINE = ""                         # 마지막 번역에 실제 사용된 엔진 (free:Gemini / free:Groq / ollama:<모델>)
 # ============================================================
 
 # 로컬 모델 폴더 (프로젝트 안에 직접 넣어둔 경우 우선 사용 — 자동 다운로드 생략)
@@ -862,7 +863,8 @@ def _groq_stream(text: str, lang: str):
 
 
 def _llm_translate_stream(text: str, lang: str):
-    """엔진 분기: free(Gemini→Groq 폴백) 또는 Ollama. 모두 스트리밍."""
+    """엔진 분기: free(Gemini→Groq 폴백) 또는 Ollama. 모두 스트리밍.
+    반환값: 실제 사용된 엔진 이름을 첫 yield 전에 _LAST_ENGINE에 기록 (로그·UI 표시용)."""
     if LLM_OLLAMA_NAME == "free":
         engines = []
         if GEMINI_API_KEY:
@@ -878,6 +880,7 @@ def _llm_translate_stream(text: str, lang: str):
                 first = next(it, None)          # 첫 청크를 미리 받아본다 — 여기서 실패하면 폴백 가능
                 if first is None:
                     raise RuntimeError("응답이 비었습니다")
+                _LAST_ENGINE = f"free:{name}"   # 실제 사용된 엔진 기록
                 yield first
                 yield from it
                 return
@@ -885,6 +888,8 @@ def _llm_translate_stream(text: str, lang: str):
                 last_err = f"{name}: {type(e).__name__}: {e}"
                 print(f"[llm] {name} 실패 → 다음 엔진: {last_err}")
         raise RuntimeError(f"Free API 호출 실패 — {last_err or 'API 키가 없습니다 (config.py 확인)'}")
+
+    _LAST_ENGINE = f"ollama:{LLM_OLLAMA_NAME}"   # 로컬 엔진 기록
 
     target = LLM_TRANSLATE_TARGET.get(lang, "한국어")
     # /no_think: Qwen 계열 프롬프트 스위치 / 마지막 "{target} 번역:" 큐로 출력 언어 고정.
@@ -1164,11 +1169,12 @@ def api_translate(jid: str, text: str = Form(...)):
         finally:
             if acc:
                 _db_save_translation(jid, "".join(acc))
-                print(f"[번역 {jid[:6]}] {fname} — 완료 ({(time.time()-t_tr):.1f}초, {len(acc)}청크, {len(''.join(acc))}자)")
+                print(f"[번역 {jid[:6]}] {fname} — 완료 ({(time.time()-t_tr):.1f}초, {len(acc)}청크, {len(''.join(acc))}자) — 엔진: {_LAST_ENGINE or '알 수 없음'}")
             else:
                 print(f"[번역 {jid[:6]}] {fname} — 실패 (수신된 청크 없음, {(time.time()-t_tr):.1f}초)")
     return StreamingResponse(_stream_and_save(),
-                             media_type="text/plain; charset=utf-8")
+                             media_type="text/plain; charset=utf-8",
+                             headers={"X-Translate-Engine": (LLM_OLLAMA_NAME or "free")})
 
 
 @app.post("/api/reread/{jid}")

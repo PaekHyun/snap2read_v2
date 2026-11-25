@@ -527,11 +527,13 @@ async function doTranslate() {
     }
     // 번역 소요시간 갱신 — 재번역 시마다 최신 시간으로 교체
     const tSec = ((Date.now() - t0) / 1000).toFixed(1);
+    const eng = r.headers.get("X-Translate-Engine") || "";
+    const engLabel = eng === "free" ? "Free API" : eng;
     const ms = $("ms").textContent;
     if (ms.includes("⏱")) {
-      $("ms").textContent = ms.replace(/ · 목소리/, " · 번역 " + tSec + "s · 목소리");
+      $("ms").textContent = ms.replace(/ · 목소리/, " · 번역 " + tSec + "s(" + engLabel + ") · 목소리");
     } else {
-      $("ms").textContent = "⏱ 번역 " + tSec + "s";
+      $("ms").textContent = "⏱ 번역 " + tSec + "s(" + engLabel + ")";
     }
   } catch (err) {
     ko.textContent = "⚠️ 번역 실패: " + (err.message || err);
