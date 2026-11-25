@@ -220,10 +220,13 @@ def _book_dir(book_id: int) -> Path:
 
 
 def _db_save_translation(jid: str, translated: str):
-    """번역 스트리밍 완료 시 결과 저장."""
+    """번역 스트리밍 완료 시 결과 저장 — DB + 메모리 캐시 동시 갱신."""
     try:
         with _db() as conn:
             conn.execute("UPDATE jobs SET translated=? WHERE id=?", (translated, jid))
+        with _LOCK:
+            if jid in JOBS:
+                JOBS[jid]["translated"] = translated   # 메모리 캐시도 갱신 — /api/job·status가 즉시 반환
     except Exception as e:
         print(f"[db] 번역 저장 실패: {e}")
 
