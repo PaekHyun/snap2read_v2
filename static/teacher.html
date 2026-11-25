@@ -352,14 +352,16 @@ $("sortbtn").onclick = () => {
 if ((localStorage.getItem("s2r_sort") || "asc") === "desc") $("sortbtn").textContent = "최신 먼저 ▲";
 
 // 트리 접기/펼치기 — 시리즈·책 노드 토글
-const collapsed = new Set();   // 접힌 노드 id — refreshList 재렌더링 시 복원 (새 작업 도착에도 접힘 유지)
+const collapsed = new Set(JSON.parse(localStorage.getItem("s2r_collapsed") || "[]"));   // 접힌 노드 id — 영구 유지 (localStorage)
+function _saveCollapsed() { localStorage.setItem("s2r_collapsed", JSON.stringify([...collapsed])); }
 
 function toggleNode(id) {
   const el = document.getElementById(id);
   if (!el) return;
   const hidden = el.style.display === "none";
   el.style.display = hidden ? "" : "none";
-  if (hidden) collapsed.delete(id); else collapsed.add(id);   // 상태 기록
+  if (hidden) collapsed.delete(id); else collapsed.add(id);   // 상태 기록 + 영구 저장
+  _saveCollapsed();
   // 화살표 방향 갱신 — 토글 링크의 텍스트를 바꿈
   const tw = el.previousElementSibling?.querySelector(".tw")
           || el.parentElement.querySelector(".tw");
