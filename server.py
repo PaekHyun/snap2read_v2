@@ -1044,15 +1044,21 @@ async def jobs():
 
 
 @app.get("/api/history")
-async def history(limit: int = 100, offset: int = 0):
-    """전체 히스토리 (DB 영속) — 트리 UI용: 책별 그룹 + 페이지 목록."""
+async def history(limit: int = 0, offset: int = 0):
+    """전체 히스토리 (DB 영속) — 트리 UI용: 책별 그룹 + 페이지 목록.
+    limit=0이면 전체 (기본) — 책이 많아져도 초반 기록이 사라지지 않게."""
     with _db() as conn:
         books = [dict(r) for r in conn.execute(
             "SELECT id, title, parent_id, created FROM books ORDER BY created DESC")]
-        jobs = [dict(r) for r in conn.execute(
-            "SELECT id, book_id, created, status, text, translated, image_path, audio_path, "
-            "audio_ext, rate, error FROM jobs ORDER BY created DESC LIMIT ? OFFSET ?",
-            (limit, offset))]
+        if limit:
+            jobs = [dict(r) for r in conn.execute(
+                "SELECT id, book_id, created, status, text, translated, image_path, audio_path, "
+                "audio_ext, rate, error FROM jobs ORDER BY created DESC LIMIT ? OFFSET ?",
+                (limit, offset))]
+        else:
+            jobs = [dict(r) for r in conn.execute(
+                "SELECT id, book_id, created, status, text, translated, image_path, audio_path, "
+                "audio_ext, rate, error FROM jobs ORDER BY created DESC")]
     return {"books": books, "jobs": jobs}
 
 
