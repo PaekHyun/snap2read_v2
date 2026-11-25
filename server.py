@@ -865,6 +865,7 @@ def _groq_stream(text: str, lang: str):
 def _llm_translate_stream(text: str, lang: str):
     """엔진 분기: free(Gemini→Groq 폴백) 또는 Ollama. 모두 스트리밍.
     반환값: 실제 사용된 엔진 이름을 첫 yield 전에 _LAST_ENGINE에 기록 (로그·UI 표시용)."""
+    global _LAST_ENGINE
     if LLM_OLLAMA_NAME == "free":
         engines = []
         if GEMINI_API_KEY:
