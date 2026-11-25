@@ -91,11 +91,7 @@
   </div>
 
   <div class="card">
-    <label>책 정보 (선택 즉시 자동 저장 — 바꾸기 전까지 계속 이 책에 저장됩니다)</label>
-    <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap">
-      <select id="series_sel" style="flex:1; min-width:110px; min-height:36px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"><option>로딩 중…</option></select>
-      <select id="book_sel" style="flex:1; min-width:110px; min-height:36px; padding:8px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0"><option>로딩 중…</option></select>
-    </div>
+    <label>저장 위치: 기타 / 기타 (고정 — teacher에서 책을 선택하면 그 책에 저장됩니다)</label>
   </div>
 
   <div class="card" id="out" style="display:none">
@@ -152,7 +148,7 @@ $("shot").onchange = async e => {
     const fd = new FormData();
     fd.append("image", f, "photo.jpg");
     fd.append("lang", $("lang").value);
-    fd.append("book_id", $("book_sel").value || "0");
+    fd.append("book_id", "0");   // 일반모드는 기타/기타 고정 — 실수로 다른 책에 저장되는 것 방지
     fd.append("rate", localStorage.getItem("s2r_rate") || "-30%");
     const r = await fetch("/api/process", { method: "POST", body: fd });
     if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
@@ -201,37 +197,7 @@ function poll(id) {
   }, 700);
 }
 
-// 책 정보 선택 — 시리즈/책 콤보 + 새 시리즈/책 추가 (localStorage 유지)
-async function refreshBooks() {
-  try {
-    const books = await (await fetch("/api/books")).json();
-    const series = books.filter(b => !b.parent_id);
-    const ss = $("series_sel");
-    ss.innerHTML = series.map(s => `<option value="${s.id}">${s.title}</option>`).join("");
-    // 기본: 기타/기타 — localStorage 복원 안 함 (요청: 첫 접속 시 기타로 시작)
-    const def = series.find(s => s.title === "기타");
-    if (def) ss.value = def.id;
-    fillBooks(ss.value);
-    ss.onchange = () => { localStorage.setItem("s2r_series", ss.value); fillBooks(ss.value); };
-  } catch (e) { /* 무시 */ }
-}
-
-async function fillBooks(sid) {
-  try {
-    const books = await (await fetch("/api/books")).json();
-    const children = books.filter(b => b.parent_id == sid);
-    const bs = $("book_sel");
-    bs.innerHTML = children.map(b => `<option value="${b.id}">${b.title}</option>`).join("");
-    // 기본: 기타 책 — localStorage 복원 안 함 (요청: 첫 접속 시 기타로 시작)
-    const def = children.find(b => b.title === "기타");
-    if (def) bs.value = def.id;
-    bs.onchange = () => localStorage.setItem("s2r_book", bs.value);
-  } catch (e) { /* 무시 */ }
-}
-
-
-
-refreshBooks();
+// 일반모드는 기타/기타 고정 — 시리즈/책 선택 UI·로직 제거 (teacher에서 선택한 책에 저장)
 
 // LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
 let translating = false;   // 중복 호출 가드
