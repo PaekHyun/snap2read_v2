@@ -1381,4 +1381,7 @@ if __name__ == "__main__":
         pass
     finally:
         _release_llm()   # Ctrl+C 종료 시 — 모델 VRAM 언로드 + 서버가 띄운 Ollama 정리
+        # Windows Proactor 루프가 정리되지 않아 프로세스가 남는 경우 방지 — 확실히 종료
+        print("[서버] 종료 완료")
+        os._exit(0)
 
