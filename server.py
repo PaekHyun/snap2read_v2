@@ -191,6 +191,34 @@ def _db_upsert_job(job: dict):
     except Exception as e:
         print(f"[db] 저장 실패: {type(e).__name__}: {e}")
 
+def _safe_name(name: str) -> str:
+    """폴더명 정제 — 경로 탐색·금지문자 제거."""
+    for ch in '\\/:*?"<>|':
+        name = name.replace(ch, "_")
+    return (name.strip() or "기타")[:60]
+
+
+def _book_dir(book_id: int) -> Path:
+    """책의 저장 폴더 — uploads/<시리즈명>/<책명>/. 기타/기타 포함. 실패 시 uploads 루트."""
+    try:
+        with _db() as conn:
+            row = conn.execute("SELECT title, parent_id FROM books WHERE id=?", (book_id,)).fetchone()
+            if not row:
+                return UPLOADS
+            book_name = _safe_name(row["title"])
+            if row["parent_id"]:
+                srow = conn.execute("SELECT title FROM books WHERE id=?", (row["parent_id"],)).fetchone()
+                series_name = _safe_name(srow["title"]) if srow else "기타"
+            else:
+                series_name = "기타"   # 책이 시리즈 없이 만들어진 경우
+        d = UPLOADS / series_name / book_name
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+    except Exception as e:
+        print(f"[uploads] 폴더 결정 실패: {type(e).__name__}: {e}")
+        return UPLOADS
+
+
 def _db_save_translation(jid: str, translated: str):
     """번역 스트리밍 완료 시 결과 저장."""
     try:
@@ -929,17 +957,18 @@ async def _run_job(jid: str, img_path: Path, lang: str):
         print(f"[작업 {jid[:6]}] {fname} — 음성 생성 시작")
         t_tts = time.time()
         spoken = _clean_for_tts(text)
-        audio = UPLOADS / f"{jid}.mp3"
+        bdir = _book_dir(job.get("book_id", 0))   # uploads/<시리즈>/<책>/ 하위 저장
+        audio = bdir / f"{jid}.mp3"
         if await tts_edge(spoken, VOICES.get(lang, VOICES["eng"]), str(audio), rate=job.get("rate", "+0%")):
-            job["audio"], job["audio_ext"] = audio.name, "mp3"
+            job["audio"], job["audio_ext"] = str(audio.relative_to(UPLOADS)), "mp3"
         else:
-            wav = UPLOADS / f"{jid}.wav"
+            wav = bdir / f"{jid}.wav"
             ok = await loop.run_in_executor(None, tts_sapi, spoken, str(wav), _sapi_rate(job.get("rate", "+0%")))
             if not ok:
                 job["status"] = "error"
                 job["error"] = "음성 생성에 실패했습니다. (인터넷 연결 시 edge-tts 사용, 없으면 Windows SAPI 사용)"
                 return
-            job["audio"], job["audio_ext"] = wav.name, "wav"
+            job["audio"], job["audio_ext"] = str(wav.relative_to(UPLOADS)), "wav"
 
         job["status"] = "done"
         job["ms"] = int((time.time() - t0) * 1000)
@@ -1060,7 +1089,7 @@ async def process(image: UploadFile = File(...),
                 "INSERT INTO books (title, parent_id, created) VALUES ('기타', ?, ?)",
                 (sid, time.time())).lastrowid
     suffix = Path(image.filename or "photo.jpg").suffix or ".jpg"
-    img_path = UPLOADS / f"{jid}{suffix}"
+    img_path = _book_dir(book_id) / f"{jid}{suffix}"   # uploads/<시리즈>/<책>/ 하위 저장
     raw = await image.read()
     if not raw:
         raise HTTPException(400, "빈 이미지입니다.")
@@ -1068,7 +1097,8 @@ async def process(image: UploadFile = File(...),
 
     job = {"id": jid, "status": "queued", "text": "", "audio": "",
            "audio_ext": "", "error": "", "ms": 0, "ocr_ms": 0, "tts_ms": 0,
-           "image": img_path.name, "created": time.time(), "rate": rate,
+           "image": str(img_path.relative_to(UPLOADS)),   # 하위 폴더 포함 상대경로 (시리즈/책/파일)
+           "created": time.time(), "rate": rate,
            "book_id": book_id}
     with _LOCK:
         JOBS[jid] = job
@@ -1161,19 +1191,20 @@ async def reread(jid: str, text: str = Form(...), rate: str = Form("-30%")):
     job["status"] = "tts"
     spoken = _clean_for_tts(text)
     stamp = int(time.time() * 1000)
-    audio = UPLOADS / f"{jid}_r{stamp}.mp3"
+    bdir = _book_dir(job.get("book_id", 0))   # uploads/<시리즈>/<책>/ 하위 저장
+    audio = bdir / f"{jid}_r{stamp}.mp3"
     if await tts_edge(spoken, VOICES.get(job.get("lang", "eng"), VOICES["eng"]),
                       str(audio), rate=rate):
-        job["audio"], job["audio_ext"] = audio.name, "mp3"
+        job["audio"], job["audio_ext"] = str(audio.relative_to(UPLOADS)), "mp3"   # 하위 폴더 포함 상대경로
     else:
-        wav = UPLOADS / f"{jid}_r{stamp}.wav"
+        wav = bdir / f"{jid}_r{stamp}.wav"
         ok = await asyncio.get_running_loop().run_in_executor(
             None, tts_sapi, spoken, str(wav), _sapi_rate(rate))
         if not ok:
             job["status"] = "error"
             job["error"] = "음성 생성에 실패했습니다."
             raise HTTPException(500, job["error"])
-        job["audio"], job["audio_ext"] = wav.name, "wav"
+        job["audio"], job["audio_ext"] = str(wav.relative_to(UPLOADS)), "wav"   # 하위 폴더 포함 상대경로
     job["text"] = text
     job["edited_text"] = text
     job["status"] = "done"
