@@ -582,29 +582,33 @@ $("lang").value = localStorage.getItem("s2r_lang") || "eng";
 $("lang").onchange = () => localStorage.setItem("s2r_lang", $("lang").value);
 
 // 책 정보 선택 — 시리즈/책 콤보 + 새 시리즈/책 추가 (localStorage 유지)
-async function refreshBooks() {
+async function refreshBooks(keepSeries, keepBook) {
   try {
     const books = await (await fetch("/api/books")).json();
     const series = books.filter(b => !b.parent_id);
     const ss = $("series_sel");
     ss.innerHTML = series.map(s => `<option value="${s.id}">${s.title}</option>`).join("");
     // 기본: 기타/기타 — localStorage 복원 안 함 (요청: 시작 시 기타로 시작)
-    const def = series.find(s => s.title === "기타");
-    if (def) ss.value = def.id;
-    fillBooks(ss.value);
+    // keepSeries/keepBook: 추가 후 선택 유지 (시리즈·책 추가 시 리셋 방지)
+    const targetS = keepSeries && series.some(s => s.id == keepSeries) ? keepSeries
+                  : (series.find(s => s.title === "기타")?.id ?? series[0]?.id);
+    if (targetS) ss.value = targetS;
+    fillBooks(ss.value, keepBook);
     ss.onchange = () => { localStorage.setItem("s2r_series", ss.value); fillBooks(ss.value); };
   } catch (e) { console.error("[books] 목록 로드 실패:", e); }
 }
 
-async function fillBooks(sid) {
+async function fillBooks(sid, keepBook) {
   try {
     const books = await (await fetch("/api/books")).json();
     const children = books.filter(b => b.parent_id == sid);
     const bs = $("book_sel");
     bs.innerHTML = children.map(b => `<option value="${b.id}">${b.title}</option>`).join("");
     // 기본: 기타 책 — localStorage 복원 안 함 (요청: 시작 시 기타로 시작)
-    const def = children.find(b => b.title === "기타");
-    if (def) bs.value = def.id;
+    // keepBook: 책 추가 후 선택 유지
+    const target = keepBook && children.some(b => b.id == keepBook) ? keepBook
+                 : (children.find(b => b.title === "기타")?.id ?? children[0]?.id);
+    if (target) bs.value = target;
     bs.onchange = () => localStorage.setItem("s2r_book", bs.value);
   } catch (e) { console.error("[books] 책 목록 로드 실패:", e); }
 }
@@ -619,7 +623,7 @@ $("add_series").onclick = async () => {
     localStorage.setItem("s2r_series", j.id);
     localStorage.removeItem("s2r_book");
     $("new_series").value = "";
-    await refreshBooks();
+    await refreshBooks(j.id);   // 새 시리즈 선택 유지
   } else {
     alert("시리즈 추가 실패 (" + r.status + ") — 서버 로그를 확인하세요");
   }
@@ -635,7 +639,7 @@ $("add_book").onclick = async () => {
     const j = await r.json();
     localStorage.setItem("s2r_book", j.id);
     $("new_book").value = "";
-    await refreshBooks();
+    await refreshBooks(sid, j.id);   // 시리즈·책 선택 유지 — 리셋 방지
   } else {
     alert("책 추가 실패 (" + r.status + ") — 서버 로그를 확인하세요");
   }
