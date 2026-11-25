@@ -521,7 +521,7 @@ $("shotmulti").onchange = async (e) => {
   $("gomulti").disabled = false;
   e.target.value = "";   // 같은 파일 재선택 가능하게
   multiBusy = false;   // watcher 자동수신 재개
-  if (lastId) { latestSeen = lastId; openJob(lastId, true); }   // 마지막 파일 자동 열기 — 번역·재생
+  if (lastId) { latestSeen = lastId; openJob(lastId, $("auto").checked); }   // 마지막 파일 자동 열기 — 재생은 auto 체크 따름 (번역은 이미 완료됨)
 };
 
 // 수정 후 다시 읽기
