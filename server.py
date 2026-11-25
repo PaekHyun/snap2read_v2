@@ -967,23 +967,48 @@ async def _run_job(jid: str, img_path: Path, lang: str):
             job["error"] = "글자를 인식하지 못했습니다. 페이지를 더 밝고 정면으로, 가까이 찍어보세요."
             return
 
-        # 2) TTS — edge-tts → SAPI 대체
+        # 2) TTS + 번역 병렬 — OCR 완료 후 동시 시작 (요청: 기다림 최소화)
+        #    TTS: edge-tts → SAPI (기존 로직) / 번역: 서버가 직접 실행, DB 저장
         job["status"] = "tts"
-        print(f"[작업 {jid[:6]}] {fname} — 음성 생성 시작")
+        print(f"[작업 {jid[:6]}] {fname} — 음성·번역 병렬 시작")
         t_tts = time.time()
         spoken = _clean_for_tts(text)
         bdir = _book_dir(job.get("book_id", 0))   # uploads/<시리즈>/<책>/ 하위 저장
-        audio = bdir / f"{jid}.mp3"
-        if await tts_edge(spoken, VOICES.get(lang, VOICES["eng"]), str(audio), rate=job.get("rate", "+0%")):
-            job["audio"], job["audio_ext"] = str(audio.relative_to(UPLOADS)), "mp3"
-        else:
+
+        async def _do_tts():
+            audio = bdir / f"{jid}.mp3"
+            if await tts_edge(spoken, VOICES.get(lang, VOICES["eng"]), str(audio), rate=job.get("rate", "+0%")):
+                job["audio"], job["audio_ext"] = str(audio.relative_to(UPLOADS)), "mp3"
+                return True
             wav = bdir / f"{jid}.wav"
             ok = await loop.run_in_executor(None, tts_sapi, spoken, str(wav), _sapi_rate(job.get("rate", "+0%")))
             if not ok:
-                job["status"] = "error"
-                job["error"] = "음성 생성에 실패했습니다. (인터넷 연결 시 edge-tts 사용, 없으면 Windows SAPI 사용)"
-                return
+                return False
             job["audio"], job["audio_ext"] = str(wav.relative_to(UPLOADS)), "wav"
+            return True
+
+        async def _do_translate():
+            if not LLM_READY.is_set():
+                return   # LLM 비활성 — 스킵 (UI에서 수동 번역 가능)
+            acc = []
+            t_tr = time.time()
+            print(f"[번역 {jid[:6]}] {fname} — 번역 시작 ({LLM_OLLAMA_NAME or 'free'})")
+            try:
+                for chunk in _llm_translate_stream(text, lang):
+                    acc.append(chunk)
+            except Exception as e:
+                print(f"[llm] 스트림 중단: {type(e).__name__}: {e} — 부분 저장 시도")
+            if acc:
+                _db_save_translation(jid, "".join(acc))
+                print(f"[번역 {jid[:6]}] {fname} — 완료 ({(time.time()-t_tr):.1f}초, {len(acc)}청크, {len(''.join(acc))}자) — 엔진: {_LAST_ENGINE or '?'}")
+            else:
+                print(f"[번역 {jid[:6]}] {fname} — 실패 (수신된 청크 없음, {(time.time()-t_tr):.1f}초)")
+
+        tts_ok, _ = await asyncio.gather(_do_tts(), _do_translate())
+        if not tts_ok:
+            job["status"] = "error"
+            job["error"] = "음성 생성에 실패했습니다. (인터넷 연결 시 edge-tts 사용, 없으면 Windows SAPI 사용)"
+            return
 
         job["status"] = "done"
         job["ms"] = int((time.time() - t0) * 1000)
