@@ -151,7 +151,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const STAGE = { queued:"대기 중…", ocr:"글자 인식 중…", tts:"목소리 만드는 중…" };
-let polling = null, watcher = null, curId = "";
+let polling = null, watcher = null, curId = "", latestSeen = "";   // latestSeen: 마지막 자동수신 작업 — 수동 클릭 후 최신으로 되돌리는 버그 방지
 
 function fail(msg) {
   if (polling) clearInterval(polling);
@@ -247,7 +247,7 @@ function openJob(id, autoplay) {
       $("thumb").style.display = "block";
       if (autoplay) {
         if ($("auto").checked) au.play().catch(() => {});   // 자동 재생 (체크 시)
-        doTranslate();          // 자동 번역 — 재생 체크와 무관하게 항상 실행
+        if (!j.translated) doTranslate();   // 저장된 번역이 없을 때만 자동 번역 — 과거 페이지는 저장본 표시
       }
       refreshList();
     } catch (e) { /* 폴링 오류 무시 — 다음 틱에서 재시도 */ }
@@ -261,7 +261,9 @@ function startWatcher() {
     if (!$("watch").checked) return;
     try {
       const r = await (await fetch("/api/latest")).json();
-      if (r.id && r.id !== curId) openJob(r.id, true);
+      // 새 작업만 자동 열기 — latestSeen 기준. 수동으로 과거 페이지를 열어도
+      // curId가 바뀌어도 latestSeen은 그대로라 마지막 사진으로 되돌아가지 않음.
+      if (r.id && r.id !== latestSeen) { latestSeen = r.id; openJob(r.id, true); }
     } catch (e) { /* 무시 */ }
   }, 4000);   // 1.5초 → 4초 — 여러 탭 열어두면 요청 폭증 (로그 난사 방지)
 }
