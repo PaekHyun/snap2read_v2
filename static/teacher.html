@@ -495,10 +495,11 @@ $("rr").onclick = async (e) => {
 // LLM 번역 — 스트리밍으로 번역 칸에 실시간 표시 (수정된 텍스트 기준)
 let translating = false;   // 중복 호출 가드 — 자동읽기+수동클릭 겹침 방지
 async function doTranslate() {
-  if (translating) return;   // 이미 진행 중이면 무시 — 반복 번역·429 유발 방지
+  if (translating) { console.log("[번역] 스킵 — 이미 진행 중"); return; }
   const id = $("tl").dataset.job;
   const text = ($("edit").value || $("ts").textContent).trim();
-  if (!id || !text) return;
+  if (!id || !text) { console.log("[번역] 스킵 — id/text 없음", id, text.length); return; }
+  console.log("[번역] 요청 발사 —", id);
   translating = true;
   const t0 = Date.now();   // 번역 소요시간 측정 시작
   const ko = $("ko");
