@@ -1054,8 +1054,15 @@ async def create_book(title: str = Form(...), parent_id: int = Form(0)):
 @app.get("/api/books")
 async def list_books():
     with _db() as conn:
-        return [dict(r) for r in conn.execute(
-            "SELECT id, title, parent_id, created FROM books ORDER BY created DESC")]
+        rows = [dict(r) for r in conn.execute(
+            "SELECT id, title, parent_id, created FROM books")]
+    # 가나다/ABC 정렬 — 시리즈(parent_id=NULL) 먼저, 그 아래 책. 기타는 맨 뒤.
+    def key(r):
+        return (r["parent_id"] is not None,          # 시리즈 먼저
+                r["title"] == "기타",                  # 기타는 맨 뒤
+                r["title"].lower())                   # ABC/가나다
+    rows.sort(key=key)
+    return rows
 
 
 def _ensure_default_book():
@@ -1200,14 +1207,14 @@ async def reread(jid: str, text: str = Form(...), rate: str = Form("-30%")):
     job["rate"] = rate
     job["status"] = "tts"
     spoken = _clean_for_tts(text)
-    stamp = int(time.time() * 1000)
     bdir = _book_dir(job.get("book_id", 0))   # uploads/<시리즈>/<책>/ 하위 저장
-    audio = bdir / f"{jid}_r{stamp}.mp3"
+    old = job.get("audio")   # 이전 음성 — 새 음성 생성 성공 후 삭제 (실패 시 보존)
+    audio = bdir / f"{jid}.mp3"
     if await tts_edge(spoken, VOICES.get(job.get("lang", "eng"), VOICES["eng"]),
                       str(audio), rate=rate):
         job["audio"], job["audio_ext"] = str(audio.relative_to(UPLOADS)), "mp3"   # 하위 폴더 포함 상대경로
     else:
-        wav = bdir / f"{jid}_r{stamp}.wav"
+        wav = bdir / f"{jid}.wav"
         ok = await asyncio.get_running_loop().run_in_executor(
             None, tts_sapi, spoken, str(wav), _sapi_rate(rate))
         if not ok:
@@ -1215,6 +1222,8 @@ async def reread(jid: str, text: str = Form(...), rate: str = Form("-30%")):
             job["error"] = "음성 생성에 실패했습니다."
             raise HTTPException(500, job["error"])
         job["audio"], job["audio_ext"] = str(wav.relative_to(UPLOADS)), "wav"   # 하위 폴더 포함 상대경로
+    if old and old != job["audio"]:
+        (UPLOADS / old).unlink(missing_ok=True)   # 이전 음성 삭제 — 덮어쓰기 (성공 후에만)
     job["text"] = text
     job["edited_text"] = text
     job["status"] = "done"
