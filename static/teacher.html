@@ -431,6 +431,7 @@ $("shotmulti").onchange = async (e) => {
   multiBusy = true;   // watcher 자동수신 억제 — 중간 파일마다 번역 요청이 겹쳐 스킵되는 것 방지
   // 파이프라인: 파일 N의 번역 중 파일 N+1의 OCR+TTS를 겹쳐 실행 — 총 시간 단축
   // 번역은 순차 유지 (doTranslate 가드) — 스킵 방지
+  // 미리 발사한 업로드의 Promise를 다음 루프에서 재사용 — 같은 파일 2회 업로드 방지
   const upload = async (f) => {
     const fd = new FormData();
     fd.append("image", f);
@@ -440,6 +441,7 @@ $("shotmulti").onchange = async (e) => {
     if (!r.ok) throw new Error("업로드 실패 (" + r.status + ")");
     return (await r.json()).id;
   };
+  let pendingUpload = null;   // 다음 파일의 업로드 Promise — 루프에서 재사용
   for (let i = 0; i < total; i++) {
     const f = files[i];
     const isLast = i === total - 1;
@@ -452,7 +454,13 @@ $("shotmulti").onchange = async (e) => {
       $("spin").style.display = "inline-block";
       $("st").textContent = `📚 ${i + 1}/${total} — ${f.name} 전송 중…`;
       $("gomulti").disabled = true;
-      const id = await upload(f);
+      // 이전 루프에서 미리 발사한 업로드가 있으면 그 id 사용 — 재업로드 없음
+      let id = "";
+      if (pendingUpload) {
+        id = await pendingUpload.catch(() => "");
+        pendingUpload = null;
+      }
+      if (!id) id = await upload(f);
       lastId = id;
       // 완료까지 대기 — 폴링 (타임아웃 10분 — 무한 대기 방지)
       const started = Date.now();
@@ -474,9 +482,9 @@ $("shotmulti").onchange = async (e) => {
         setTimeout(() => { clearInterval(poll); resolve(); }, 10 * 60 * 1000);
       });
       // 파이프라인: 다음 파일 업로드를 번역 시작 전에 발사 — OCR+TTS가 번역과 겹침
-      let nextId = "";
+      // Promise를 pendingUpload에 저장 — 다음 루프에서 재사용 (2회 업로드 방지)
       if (!isLast) {
-        upload(files[i + 1]).then(nid => { nextId = nid; }).catch(() => {});
+        pendingUpload = upload(files[i + 1]).catch(() => "");
       }
       // 자동 번역 — 완료까지 대기 (순차 보장, 스킵 방지)
       if (id) {
@@ -488,16 +496,21 @@ $("shotmulti").onchange = async (e) => {
         $("st").textContent = `📚 ${i + 1}/${total} — ${f.name}: 번역 완료 (${tSec}초)`;
       }
       // 다음 파일의 done 대기 — 이미 OCR+TTS 진행 중이므로 곧 완료
-      if (nextId) {
-        await new Promise((resolve) => {
-          const poll2 = setInterval(async () => {
-            try {
-              const j2 = await (await fetch("/api/status/" + nextId)).json();
-              if (j2.status === "error" || j2.status === "done") { clearInterval(poll2); resolve(); return; }
-            } catch (err) { /* 무시 */ }
-          }, 700);
-          setTimeout(() => { clearInterval(poll2); resolve(); }, 10 * 60 * 1000);
-        });
+      // (pendingUpload는 다음 루프에서 id로 소비 — 여기선 대기만)
+      if (pendingUpload) {
+        const nid = await pendingUpload.catch(() => "");
+        pendingUpload = Promise.resolve(nid);   // 다음 루프에서 재사용 가능하게 유지
+        if (nid) {
+          await new Promise((resolve) => {
+            const poll2 = setInterval(async () => {
+              try {
+                const j2 = await (await fetch("/api/status/" + nid)).json();
+                if (j2.status === "error" || j2.status === "done") { clearInterval(poll2); resolve(); return; }
+              } catch (err) { /* 무시 */ }
+            }, 700);
+            setTimeout(() => { clearInterval(poll2); resolve(); }, 10 * 60 * 1000);
+          });
+        }
       }
     } catch (err) {
       $("st").textContent = `⚠️ ${i + 1}/${total} 실패: ${err.message || err}`;
