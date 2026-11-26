@@ -103,16 +103,6 @@
     <label>저장 위치: 기타 / 기타 (고정 — teacher에서 책을 선택하면 그 책에 저장됩니다)</label>
   </div>
 
-  <div class="card" id="listcard" style="display:none">
-    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)</label>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px">
-      <button id="sort_series" class="ratebtn" style="padding:3px 8px; font-size:11px">시리즈 가나다순</button>
-      <button id="sort_book" class="ratebtn" style="padding:3px 8px; font-size:11px">책 가나다순</button>
-      <button id="sort_page" class="ratebtn" style="padding:3px 8px; font-size:11px">페이지 오래된 먼저</button>
-    </div>
-    <div id="tree" class="empty"></div>
-  </div>
-
   <div class="card" id="out" style="display:none">
     <div class="status"><span class="spin" id="spin"></span><span id="st">대기 중…</span></div>
     <div class="err" id="err"></div>
@@ -138,7 +128,17 @@
     <div class="ms" id="ms"></div>
   </div>
 
-<script>
+<div class="card" id="listcard" style="display:none">
+    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)</label>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px">
+      <button id="sort_series" class="ratebtn" style="padding:3px 8px; font-size:11px">시리즈 가나다순</button>
+      <button id="sort_book" class="ratebtn" style="padding:3px 8px; font-size:11px">책 가나다순</button>
+      <button id="sort_page" class="ratebtn" style="padding:3px 8px; font-size:11px">페이지 오래된 먼저</button>
+    </div>
+    <div id="tree" class="empty"></div>
+  </div>
+
+  <script>
 const $ = id => document.getElementById(id);
 const LANG_NAME = {eng:"영어",kor:"한국어",jpn:"일본어",chi_sim:"중국어",rus:"러시아어",vie:"베트남어",spa:"스페인어",fra:"프랑스어",deu:"독일어"};
 let polling = null;
