@@ -129,6 +129,7 @@
     <a class="dl" id="rr" style="display:none" download>🔁 다시 읽기</a>
     <a class="dl" id="tl" style="display:none">🌐 번역</a>
     <a class="dl" id="dl" style="display:none" download>⬇ MP3/WAV 저장</a>
+    <img class="thumb" id="thumb" alt="원본 페이지" style="display:none; max-width:100%; border-radius:8px; margin-top:8px">
     <div class="ms" id="ms"></div>
   </div>
 
@@ -323,6 +324,35 @@ function fail(msg) {
   polling = null;
   $("spin").style.display = "none"; $("st").textContent = "실패";
   $("err").textContent = "⚠️ " + msg;
+}
+
+// 트리에서 페이지 열기 — DB에서 원문·번역·음성 복원 (읽기 전용 열람)
+function openJob(id, autoplay) {
+  if (!id) return;
+  curId = id;
+  if (polling) clearInterval(polling);
+  polling = null;
+  $("out").style.display = "block";
+  $("err").textContent = ""; $("ts").textContent = ""; $("edit").value = "";
+  $("ko").textContent = ""; $("ko").style.display = "none";
+  $("editbox").style.display = "none"; $("rr").style.display = "none";
+  $("tl").style.display = "none"; $("tl").dataset.job = "";
+  $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
+  $("spin").style.display = "none"; $("st").textContent = "완료";
+  fetch("/api/job/" + id).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) { $("err").textContent = "⚠️ 작업을 찾을 수 없습니다."; return; }
+    if (j.text) { $("ts").textContent = j.text; $("edit").value = j.edited_text || j.text; }
+    if (j.translated) { $("ko").textContent = j.translated; $("ko").style.display = "block"; }
+    if (j.audio) { $("au").src = "/api/audio/" + id; $("au").style.display = "block";
+                   $("dl").href = "/api/audio/" + id; $("dl").style.display = "inline-block"; }
+    if (j.image) { $("thumb").src = "/api/image/" + id; $("thumb").style.display = "block"; }
+    if (j.status === "done") {
+      $("editbox").style.display = "block";
+      $("rr").style.display = "inline-block"; $("rr").dataset.job = id;
+      $("tl").style.display = "inline-block"; $("tl").dataset.job = id;
+      if (autoplay && $("auto").checked) $("au").play().catch(() => {});
+    }
+  }).catch(() => { $("err").textContent = "⚠️ 불러오기 실패"; });
 }
 
 // ===== 히스토리 트리 (읽기 전용 — 기타/기타만 수정 가능) =====
