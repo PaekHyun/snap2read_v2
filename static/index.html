@@ -344,6 +344,11 @@ function openJob(id, autoplay) {
   $("tl").style.display = "none"; $("tl").dataset.job = "";
   $("au").style.display = "none"; $("dl").style.display = "none"; $("ms").textContent = "";
   $("spin").style.display = "none"; $("st").textContent = "완료";
+  // 배속 버튼 표시 + 현재 선택 하이라이트 (트리 열람에서도 속도 조절 가능)
+  $("ratebox").style.display = "flex";
+  const savedRate = localStorage.getItem("s2r_rate") || "-30%";
+  document.querySelectorAll(".ratebtn").forEach(b =>
+    b.classList.toggle("on", b.dataset.rate === savedRate));
   fetch("/api/job/" + id).then(r => r.ok ? r.json() : null).then(j => {
     if (!j) { $("err").textContent = "⚠️ 작업을 찾을 수 없습니다."; return; }
     if (j.text) { $("ts").textContent = j.text; $("edit").value = j.edited_text || j.text; }
