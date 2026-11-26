@@ -709,6 +709,15 @@ document.addEventListener("click", function once() {
   console.log("autoplay unlocked");
 }, { once: true });
 
+// 페이지 로드 시 자동 열림 차단 — 현재 최신 작업을 latestSeen에 기록해 두면
+// watcher가 "새 작업"으로 간주하지 않음 (폰 촬영 자동수신은 유지)
+(async () => {
+  try {
+    const r = await (await fetch("/api/latest")).json();
+    if (r.id) latestSeen = r.id;
+  } catch (e) { /* 무시 */ }
+})();
+
 startWatcher();
 refreshList();
 setInterval(refreshList, 15000);   // 5초 → 15초 — 목록은 자주 바뀌지 않음
