@@ -292,7 +292,8 @@ function startWatcher() {
 async function refreshList() {
   try {
     const h = await (await fetch("/api/history")).json();
-    if (!h.jobs.length) return;
+    // 시리즈·책이 있으면 페이지가 없어도 트리 표시 — 빈 시리즈·책도 보여줌
+    if (!h.jobs.length && !h.books.length) return;
     $("listcard").style.display = "block";
     // 정렬 — 오름차순(오래된 먼저, 기본) / 내림차순(최신 먼저)
     const asc = (localStorage.getItem("s2r_sort") || "asc") === "asc";
