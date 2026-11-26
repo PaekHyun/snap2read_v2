@@ -295,11 +295,12 @@ async function refreshList() {
     // 시리즈·책이 있으면 페이지가 없어도 트리 표시 — 빈 시리즈·책도 보여줌
     if (!h.jobs.length && !h.books.length) return;
     $("listcard").style.display = "block";
-    // 정렬 — 오름차순(오래된 먼저, 기본) / 내림차순(최신 먼저)
-    const asc = (localStorage.getItem("s2r_sort") || "asc") === "asc";
-    const cmp = (a, b) => asc ? a.created - b.created : b.created - a.created;
-    h.jobs.sort(cmp);
-    h.books.sort(cmp);
+    // 정렬 — 토글 3단: 오래된 먼저(기본) / 최신 먼저 / 이름순(가나다)
+    const mode = localStorage.getItem("s2r_sort") || "asc";
+    const byTime = (a, b) => mode === "asc" ? a.created - b.created : b.created - a.created;
+    const byName = (a, b) => a.title.localeCompare(b.title, "ko");
+    h.jobs.sort(byTime);
+    h.books.sort(mode === "name" ? byName : byTime);
     const fmt = ts => { const d = new Date(ts * 1000);
       return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
     const bookById = {}; h.books.forEach(b => bookById[b.id] = b);
@@ -364,14 +365,20 @@ async function refreshList() {
 
 // 트리 정렬 토글 — 오래된 먼저(기본) / 최신 먼저
 $("sortbtn").onclick = () => {
+  const order = ["asc", "desc", "name"];
   const cur = localStorage.getItem("s2r_sort") || "asc";
-  const next = cur === "asc" ? "desc" : "asc";
+  const next = order[(order.indexOf(cur) + 1) % order.length];
   localStorage.setItem("s2r_sort", next);
-  $("sortbtn").textContent = next === "asc" ? "오래된 먼저 ▼" : "최신 먼저 ▲";
+  $("sortbtn").textContent =
+    next === "asc" ? "오래된 먼저 ▼" : next === "desc" ? "최신 먼저 ▲" : "이름순 가나다";
   refreshList();
 };
 // 초기 라벨
-if ((localStorage.getItem("s2r_sort") || "asc") === "desc") $("sortbtn").textContent = "최신 먼저 ▲";
+(() => {
+  const cur = localStorage.getItem("s2r_sort") || "asc";
+  $("sortbtn").textContent =
+    cur === "asc" ? "오래된 먼저 ▼" : cur === "desc" ? "최신 먼저 ▲" : "이름순 가나다";
+})();
 
 // 트리 접기/펼치기 — 시리즈·책 노드 토글
 const collapsed = new Set(JSON.parse(localStorage.getItem("s2r_collapsed") || "[]"));   // 접힌 노드 id — 영구 유지 (localStorage)
