@@ -331,9 +331,10 @@ async function refreshList() {
             <a href="#" onclick="delBook(${b.id}, '${b.title.replace(/'/g, "\\'")}'); return false" style="color:#f87171; font-size:11px; margin-left:6px; text-decoration:none">🗑</a></div>
           <div id="book${b.id}">`;
         html += renderPages(jobs, fmt);
-        html += `</div>`;
+        html += `</div>`;   // /book${b.id}
       }
-      html += `</div>`;
+      html += `</div>`;   // /series${s.id}
+      html += `</div>`;   // /seriesnode — 시리즈 닫기 (누락돼 다음 시리즈가 중첩되던 버그 수정)
     }
     // 시리즈에 속하지 않은 책/페이지 — "미분류"
     const loose = [];
