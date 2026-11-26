@@ -104,9 +104,12 @@
   </div>
 
   <div class="card" id="listcard" style="display:none">
-    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)
-      <button id="sortbtn" class="ratebtn" style="padding:3px 10px; margin-left:8px; font-size:12px">오래된 먼저 ▼</button>
-    </label>
+    <label>책 히스토리 (클릭 → 다시 읽기/번역 보기)</label>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px">
+      <button id="sort_series" class="ratebtn" style="padding:3px 8px; font-size:11px">시리즈 가나다순</button>
+      <button id="sort_book" class="ratebtn" style="padding:3px 8px; font-size:11px">책 가나다순</button>
+      <button id="sort_page" class="ratebtn" style="padding:3px 8px; font-size:11px">페이지 오래된 먼저</button>
+    </div>
     <div id="tree" class="empty"></div>
   </div>
 
@@ -397,19 +400,23 @@ async function refreshList() {
     $("listcard").style.display = "block";
     const fmt = ts => { const d = new Date(ts * 1000);
       return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
-    // 정렬: 토글 3단 — 오래된 먼저(기본) / 최신 먼저 / 이름순(가나다)
-    const mode = localStorage.getItem("s2r_sort") || "asc";
-    const byTime = (a, b) => mode === "asc" ? a.created - b.created : b.created - a.created;
-    const byName = (a, b) => a.title.localeCompare(b.title, "ko");
-    h.books.sort(mode === "name" ? byName : byTime);
-    h.jobs.sort(byTime);
+    // 정렬: 3개 독립 토글 — 시리즈(가나다/역순), 책(가나다/역순), 페이지(시간 asc/desc)
+    const sMode = localStorage.getItem("s2r_sort_series") || "name";
+    const bMode = localStorage.getItem("s2r_sort_book") || "name";
+    const pMode = localStorage.getItem("s2r_sort_page") || "asc";
+    const byName = (a, b) => a.title.localeCompare(b.title, "ko") * (sMode === "name" ? 1 : -1);
+    const byBookName = (a, b) => a.title.localeCompare(b.title, "ko") * (bMode === "name" ? 1 : -1);
+    h.jobs.sort((a, b) => pMode === "asc" ? a.created - b.created : b.created - a.created);
+    h.books.sort(byName);   // 시리즈 정렬
+    // 책은 시리즈별 그룹 안에서 정렬 — 렌더링 시 childBooks 정렬에 사용
     const bookById = {}; h.books.forEach(b => bookById[b.id] = b);
     const byBook = {};
     h.jobs.forEach(j => { (byBook[j.book_id || 0] = byBook[j.book_id || 0] || []).push(j); });
     const seriesList = h.books.filter(b => !b.parent_id);
     let html = "";
     for (const s of seriesList) {
-      const childBooks = h.books.filter(b => b.parent_id === s.id);
+      const childBooks = h.books.filter(b => b.parent_id === s.id)
+        .sort(byBookName);   // 책 정렬 — 가나다/역순
       const totalP = childBooks.reduce((n, b) => n + (byBook[b.id]?.length || 0), 0);
       html += `<div class="seriesnode">
         <div class="seriestitle">
@@ -442,21 +449,31 @@ async function refreshList() {
 refreshList();
 setInterval(refreshList, 15000);
 
-// 트리 정렬 토글 — 3단 순환: 오래된 먼저(기본) → 최신 먼저 → 이름순(가나다)
-document.getElementById("sortbtn").onclick = () => {
-  const order = ["asc", "desc", "name"];
-  const cur = localStorage.getItem("s2r_sort") || "asc";
-  const next = order[(order.indexOf(cur) + 1) % order.length];
-  localStorage.setItem("s2r_sort", next);
-  document.getElementById("sortbtn").textContent =
-    next === "asc" ? "오래된 먼저 ▼" : next === "desc" ? "최신 먼저 ▲" : "이름순 가나다";
+// 정렬 토글 3개 — 각각 독립 (시리즈/책/페이지)
+function _toggleSort(key, labels) {
+  const cur = localStorage.getItem(key) || labels[0][0];
+  const idx2 = labels.findIndex(l => l[0] === cur);
+  const next = labels[(idx2 + 1) % labels.length];
+  localStorage.setItem(key, next[0]);
+  document.getElementById(key.replace("s2r_", "sort_")).textContent = next[1];
   refreshList();
-};
+}
+document.getElementById("sort_series").onclick = () => _toggleSort("s2r_sort_series",
+  [["name", "시리즈 가나다순"], ["rev", "시리즈 역순"]]);
+document.getElementById("sort_book").onclick = () => _toggleSort("s2r_sort_book",
+  [["name", "책 가나다순"], ["rev", "책 역순"]]);
+document.getElementById("sort_page").onclick = () => _toggleSort("s2r_sort_page",
+  [["asc", "페이지 오래된 먼저"], ["desc", "페이지 최신 먼저"]]);
 // 초기 라벨 — 저장된 정렬에 맞게
 (() => {
-  const cur = localStorage.getItem("s2r_sort") || "asc";
-  document.getElementById("sortbtn").textContent =
-    cur === "asc" ? "오래된 먼저 ▼" : cur === "desc" ? "최신 먼저 ▲" : "이름순 가나다";
+  const set = (key, labels) => {
+    const cur = localStorage.getItem(key) || labels[0][0];
+    const el = document.getElementById(key.replace("s2r_", "sort_"));
+    if (el) el.textContent = (labels.find(l => l[0] === cur) || labels[0])[1];
+  };
+  set("s2r_sort_series", [["name", "시리즈 가나다순"], ["rev", "시리즈 역순"]]);
+  set("s2r_sort_book", [["name", "책 가나다순"], ["rev", "책 역순"]]);
+  set("s2r_sort_page", [["asc", "페이지 오래된 먼저"], ["desc", "페이지 최신 먼저"]]);
 })();
 </script>
 </body>
