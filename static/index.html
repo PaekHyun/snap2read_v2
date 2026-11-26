@@ -395,9 +395,9 @@ async function refreshList() {
     $("listcard").style.display = "block";
     const fmt = ts => { const d = new Date(ts * 1000);
       return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
-    // 정렬: 시리즈·책 = 가나다순, 페이지 = 최신 먼저(내림차순)
+    // 정렬: 시리즈·책 = 가나다순, 페이지 = 촬영 순서대로 (오래된 먼저 — 나중에 녹음한 게 마지막)
     h.books.sort((a, b) => a.title.localeCompare(b.title, "ko"));
-    h.jobs.sort((a, b) => b.created - a.created);
+    h.jobs.sort((a, b) => a.created - b.created);
     const bookById = {}; h.books.forEach(b => bookById[b.id] = b);
     const byBook = {};
     h.jobs.forEach(j => { (byBook[j.book_id || 0] = byBook[j.book_id || 0] || []).push(j); });
