@@ -117,14 +117,15 @@
     <input type="file" id="shotmulti" accept="image/*" multiple>
   </div>
 
-  <div class="card" id="out" style="display:none">
+  <div class="card" id="out">
     <div class="st"><span class="spin" id="spin"></span><span id="st">대기 중…</span></div>
     <div class="err" id="err"></div>
     <div class="ts" id="ts"></div>
-    <div id="editbox" style="display:none">
-      <label for="edit">인식 결과 수정 (잘못된 글자를 고치고 다시 읽어주기)</label>
-      <textarea id="edit"></textarea>
+    <div id="editbox">
+      <label for="edit">텍스트 (직접 입력하거나, 인식 결과를 수정)</label>
+      <textarea id="edit" placeholder="여기에 텍스트를 입력하고 아래 버튼으로 읽어주기·번역·MP3 저장"></textarea>
     </div>
+    <button id="textgo" class="ratebtn" style="padding:8px 12px; margin-top:6px">✍️ 이 텍스트로 읽어주기/번역</button>
     <div class="ko" id="ko" style="display:none"></div>
     <div class="ms" id="ms"></div>
     <audio id="au" controls></audio>
@@ -540,6 +541,27 @@ $("shotmulti").onchange = async (e) => {
   e.target.value = "";   // 같은 파일 재선택 가능하게
   multiBusy = false;   // watcher 자동수신 재개
   if (lastId) { latestSeen = lastId; openJob(lastId, $("auto").checked); }   // 마지막 파일 자동 열기 — 재생은 auto 체크 따름 (번역은 이미 완료됨)
+};
+
+// 텍스트 직접 입력 작업 — 사진 없이 텍스트로 읽어주기·번역·MP3 저장
+$("textgo").onclick = async () => {
+  const text = $("edit").value.trim();
+  if (!text) { alert("텍스트를 입력하세요"); return; }
+  $("spin").style.display = "inline-block"; $("st").textContent = "텍스트 처리 중…";
+  try {
+    const fd = new FormData();
+    fd.append("text", text);
+    fd.append("lang", $("lang").value);
+    fd.append("rate", localStorage.getItem("s2r_rate") || "-30%");
+    fd.append("book_id", $("book_sel").value || "0");
+    const r = await fetch("/api/text", { method: "POST", body: fd });
+    if (!r.ok) throw new Error("작업 생성 실패 (" + r.status + ")");
+    const { id } = await r.json();
+    latestSeen = id;
+    openJob(id, $("auto").checked);
+  } catch (err) {
+    $("spin").style.display = "none"; $("st").textContent = "⚠️ " + (err.message || err);
+  }
 };
 
 // 수정 후 다시 읽기

@@ -1162,6 +1162,82 @@ async def process(image: UploadFile = File(...),
     return {"id": jid}
 
 
+@app.post("/api/text")
+async def text_job(text: str = Form(...), lang: str = Form("eng"),
+                   rate: str = Form("-30%"), book_id: int = Form(0)):
+    """텍스트 직접 입력 작업 — 사진 없이 텍스트로 읽어주기·번역·MP3 저장.
+    teacher의 '텍스트 직접 입력' 모드용: OCR 없이 TTS+번역만 실행."""
+    text = text.strip()
+    if not text:
+        raise HTTPException(400, "빈 텍스트입니다.")
+    jid = uuid.uuid4().hex[:12]
+    with _db() as conn:
+        if book_id:
+            row = conn.execute("SELECT id FROM books WHERE id=?", (book_id,)).fetchone()
+            if not row:
+                book_id = 0
+        if not book_id:
+            row = conn.execute("SELECT id FROM books WHERE parent_id IS NULL AND title='기타'").fetchone()
+            book_id = row["id"] if row else 0
+    job = {"id": jid, "status": "queued", "text": text, "edited_text": text,
+           "audio": "", "audio_ext": "", "error": "", "ms": 0, "ocr_ms": 0, "tts_ms": 0,
+           "image": "", "created": time.time(), "rate": rate, "book_id": book_id, "lang": lang}
+    with _LOCK:
+        JOBS[jid] = job
+    _db_upsert_job(job)
+    task = asyncio.create_task(_run_text_job(jid, lang))
+    _TASKS.add(task)
+    task.add_done_callback(_TASKS.discard)
+    return {"id": jid}
+
+
+async def _run_text_job(jid: str, lang: str):
+    """텍스트 전용 작업 — TTS+번역 병렬 (OCR 없음). _run_job의 2)~3) 단계와 동일."""
+    job = JOBS[jid]
+    fname = "직접 입력"
+    loop = asyncio.get_running_loop()
+    t0 = time.time()
+    try:
+        text = job["text"]
+        spoken = _clean_for_tts(text)
+        bdir = _book_dir(job.get("book_id", 0))
+        audio = bdir / f"{jid}.mp3"
+        t_tts = time.time()
+        if await tts_edge(spoken, VOICES.get(lang, VOICES["eng"]), str(audio), rate=job.get("rate", "+0%")):
+            job["audio"], job["audio_ext"] = str(audio.relative_to(UPLOADS)), "mp3"
+        else:
+            wav = bdir / f"{jid}.wav"
+            ok = await loop.run_in_executor(None, tts_sapi, spoken, str(wav), _sapi_rate(job.get("rate", "+0%")))
+            if not ok:
+                job["status"] = "error"
+                job["error"] = "음성 생성에 실패했습니다."
+                return
+            job["audio"], job["audio_ext"] = str(wav.relative_to(UPLOADS)), "wav"
+        job["tts_ms"] = int((time.time() - t_tts) * 1000)
+        print(f"[작업 {jid[:6]}] {fname} — 음성 완료 ({job['tts_ms']/1000:.1f}초, {job['audio_ext']})")
+        # 번역 — 서버 병렬화 로직 재사용
+        if LLM_READY.is_set():
+            try:
+                acc = []
+                for chunk in _llm_translate_stream(text, lang):
+                    acc.append(chunk)
+                if acc:
+                    _db_save_translation(jid, "".join(acc))
+                    job["translated"] = "".join(acc)
+                    print(f"[번역 {jid[:6]}] {fname} — 완료 ({len(''.join(acc))}자) — 엔진: {_LAST_ENGINE}")
+            except Exception as e:
+                print(f"[번역 {jid[:6]}] {fname} — 실패: {type(e).__name__}: {e}")
+        job["status"] = "done"
+        job["ms"] = int((time.time() - t0) * 1000)
+        print(f"[작업 {jid[:6]}] {fname} — 전체 완료 (총 {job['ms']/1000:.1f}초)")
+        _db_upsert_job(job)
+    except Exception as exc:
+        job["status"] = "error"
+        job["error"] = f"{type(exc).__name__}: {exc}"
+        print(f"[작업 {jid[:6]}] {fname} — 실패: {job['error']}")
+        _db_upsert_job(job)
+
+
 @app.get("/api/status/{jid}")
 async def status(jid: str):
     with _LOCK:
