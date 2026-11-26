@@ -455,7 +455,7 @@ function _toggleSort(key, labels) {
   const idx2 = labels.findIndex(l => l[0] === cur);
   const next = labels[(idx2 + 1) % labels.length];
   localStorage.setItem(key, next[0]);
-  document.getElementById(key.replace("s2r_", "sort_")).textContent = next[1];
+  document.getElementById(key.slice(4)).textContent = next[1];   // s2r_sort_series → sort_series
   refreshList();
 }
 document.getElementById("sort_series").onclick = () => _toggleSort("s2r_sort_series",
@@ -468,7 +468,7 @@ document.getElementById("sort_page").onclick = () => _toggleSort("s2r_sort_page"
 (() => {
   const set = (key, labels) => {
     const cur = localStorage.getItem(key) || labels[0][0];
-    const el = document.getElementById(key.replace("s2r_", "sort_"));
+    const el = document.getElementById(key.slice(4));   // s2r_sort_series → sort_series
     if (el) el.textContent = (labels.find(l => l[0] === cur) || labels[0])[1];
   };
   set("s2r_sort_series", [["name", "시리즈 가나다순"], ["rev", "시리즈 역순"]]);
