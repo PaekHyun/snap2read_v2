@@ -359,12 +359,28 @@ async function refreshList() {
       </div>`;
     }
     $("tree").innerHTML = html;
-    // 접힘 상태 복원 — 재렌더링 후에도 접어둔 노드 유지 (새 작업 도착에도)
-    for (const id of collapsed) {
-      const el = document.getElementById(id);
-      if (el) { el.style.display = "none";
+    // 접힘 상태 복원 — 저장된 상태가 없으면(첫 접속) 전부 접힘 기본
+    if (!localStorage.getItem("s2r_collapsed")) {
+      document.querySelectorAll("#tree [id^='series']").forEach(el => {
+        collapsed.add(el.id);
+        el.style.display = "none";
         const tw = el.previousElementSibling?.querySelector(".tw") || el.parentElement?.querySelector(".tw");
-        if (tw) tw.textContent = "▸"; }
+        if (tw) tw.textContent = "▸";
+      });
+      document.querySelectorAll("#tree [id^='book']").forEach(el => {
+        collapsed.add(el.id);
+        el.style.display = "none";
+        const tw = el.previousElementSibling?.querySelector(".tw") || el.parentElement?.querySelector(".tw");
+        if (tw) tw.textContent = "▸";
+      });
+      localStorage.setItem("s2r_collapsed", JSON.stringify([...collapsed]));
+    } else {
+      for (const id of collapsed) {
+        const el = document.getElementById(id);
+        if (el) { el.style.display = "none";
+          const tw = el.previousElementSibling?.querySelector(".tw") || el.parentElement?.querySelector(".tw");
+          if (tw) tw.textContent = "▸"; }
+      }
     }
   } catch (e) { /* 무시 */ }
 }
