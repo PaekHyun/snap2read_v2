@@ -332,6 +332,7 @@ async function refreshList() {
           <div id="book${b.id}">`;
         html += renderPages(jobs, fmt);
         html += `</div>`;   // /book${b.id}
+        html += `</div>`;   // /booknode — 책 노드 닫기 (누락돼 다음 책이 중첩되던 버그 수정)
       }
       html += `</div>`;   // /series${s.id}
       html += `</div>`;   // /seriesnode — 시리즈 닫기 (누락돼 다음 시리즈가 중첩되던 버그 수정)
