@@ -207,9 +207,6 @@ powershell -ExecutionPolicy Bypass -File .\register_autostart.ps1 -Remove
 - 콘솔 창 숨기려면 작업 스케줄러에서 프로그램을 `pythonw.exe`로 변경
 - 💡 최초 1회는 수동 실행으로 방화벽 "사설 네트워크 허용"을 미리 승인
 
-**바로가기 한 번 클릭으로 실행**: `start_server.bat` 더블클릭 — miniforge(tf) 환경으로 서버 시작.
-바탕화면에 이 bat의 바로가기를 만들어 두면 클릭 한 번으로 실행됩니다. (창을 닫으면 서버 종료)
-
 ---
 
 ## 파이프라인 & 내부 동작
@@ -278,10 +275,6 @@ powershell -ExecutionPolicy Bypass -File .\register_autostart.ps1 -Remove
 | `server.py` | FastAPI 서버 — OCR → LLM 번역 → TTS → 스트리밍/다운로드 (모델 자동 동기화·선택·언로드 포함) |
 | `static/index.html` | 폰용 웹 UI (촬영 → 진행상황 → 자동 재생 → 저장) |
 | `static/teacher.html` | 교사용 화면 (폰 업로드 자동 수신 + 태블릿 촬영 + 편집/번역/저장) |
-| `start_server.bat` | 원클릭 실행기 (miniforge tf 환경 자동 탐색 — 시작 시 번역 엔진 선택 프롬프트) |
-| `start_server_free.bat` | 원클릭 실행기 — **Free API 고정** (Gemini→Groq 자동 폴백, config.py에 키 필요) |
-| `start_server_14b.bat` | 원클릭 실행기 — **qwen3:14b 고정** (16GB GPU용, 모델 선택 없음) |
-| `start_server_8b.bat` | 원클릭 실행기 — **qwen3:8b 고정** (8GB GPU용, 모델 선택 없음) |
 | `generate_cert.py` | HTTPS 자체서명 인증서 생성 (SAN에 로컬 IP 자동 포함) |
 | `download_page.ipynb` | HuggingFace 모델 4종 이어받기 노트북 (진행바·중단 재개) |
 | `download_models.py` | 모델 다운로더 스크립트판 (`--legacy` v5 / `--all` 언어별) |
